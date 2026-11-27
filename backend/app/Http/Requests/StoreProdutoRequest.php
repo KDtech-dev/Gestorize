@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Rules\BelongsToCurrentOrganization;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Validator;
 use App\Models\Categoria;
 use App\Rules\UniqueProductBarcode;
@@ -40,7 +41,7 @@ class StoreProdutoRequest extends FormRequest
             'codigos_barras' => ['sometimes', 'array', 'max:20'],
             'codigos_barras.*' => ['required', 'string', 'max:64', 'distinct', new UniqueProductBarcode()],
             'imagens' => ['sometimes', 'array', 'max:10'],
-            'imagens.*' => ['image', 'mimes:jpeg,jpg,png,webp', 'max:10240'],
+            'imagens.*' => ['image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
             'imagem_principal' => ['sometimes', 'integer', 'min:0'],
         ];
     }
@@ -49,6 +50,14 @@ class StoreProdutoRequest extends FormRequest
     {
         $validator->after(function (Validator $validator) {
             $imagens = $this->file('imagens', []);
+            $tamanhoTotalImagens = array_sum(array_map(
+                fn ($imagem) => $imagem instanceof UploadedFile ? $imagem->getSize() : 0,
+                $imagens
+            ));
+            if ($tamanhoTotalImagens > 50 * 1024 * 1024) {
+                $validator->errors()->add('imagens', 'O tamanho total das imagens não pode ultrapassar 50 MB.');
+            }
+
             $principal = $this->input('imagem_principal');
             if ($principal !== null && (!count($imagens) || (int) $principal >= count($imagens))) {
                 $validator->errors()->add('imagem_principal', 'Selecione uma imagem principal válida.');
@@ -107,7 +116,7 @@ class StoreProdutoRequest extends FormRequest
             'imagens.max' => 'Adicione no máximo 10 imagens ao produto.',
             'imagens.*.image' => 'Todos os arquivos devem ser imagens.',
             'imagens.*.mimes' => 'As imagens devem estar no formato JPG, PNG ou WEBP.',
-            'imagens.*.max' => 'Cada imagem pode ter até 10 MB.',
+            'imagens.*.max' => 'Cada imagem pode ter até 5 MB.',
         ];
     }
 }

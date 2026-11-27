@@ -14,7 +14,7 @@ type Props = {
 };
 
 const MAX_IMAGES = 10;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function ProductGallery({ name, images, onChange, onError }: Props) {
@@ -25,7 +25,7 @@ export function ProductGallery({ name, images, onChange, onError }: Props) {
     const selected = Array.from(files).slice(0, room);
     const invalid = selected.find((file) => !acceptedTypes.includes(file.type) || file.size > MAX_FILE_SIZE);
     if (invalid) {
-      onError(!acceptedTypes.includes(invalid.type) ? 'Use imagens JPG, PNG ou WEBP.' : 'Cada imagem pode ter até 10 MB.');
+      onError(!acceptedTypes.includes(invalid.type) ? 'Use imagens JPG, PNG ou WEBP.' : 'Cada imagem pode ter até 5 MB.');
       return;
     }
     const added = selected.map((file) => ({
@@ -79,6 +79,6 @@ export function ProductGallery({ name, images, onChange, onError }: Props) {
         </div>
       </article>)}
     </div> : <div className={styles.empty}><Icon icon="mdi:image-multiple-outline" width={30} height={30} /><span>Nenhuma foto adicionada</span></div>}
-    <p className={styles.hint}>{images.length}/{MAX_IMAGES} imagens · JPG, PNG ou WEBP · até 10 MB cada · clique em uma foto para defini-la como principal</p>
+    <p className={styles.hint}>{images.length}/{MAX_IMAGES} imagens · JPG, PNG ou WEBP · até 5 MB cada · clique em uma foto para defini-la como principal</p>
   </section>;
 }
