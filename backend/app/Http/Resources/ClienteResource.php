@@ -9,6 +9,9 @@ class ClienteResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $podeVerDadosPessoais = $request->user()?->hasRole('admin')
+            || $request->user()?->can('clientes.dados_sensiveis.ver');
+
         return [
             'id' => $this->id,
             'nome' => $this->nome,
@@ -17,20 +20,20 @@ class ClienteResource extends JsonResource
             'telefone' => $this->telefone,
             'avatar_url' => $this->avatar_url,
 
-            'endereco' => $this->whenLoaded(
+            'endereco' => $this->when($podeVerDadosPessoais, fn () => $this->whenLoaded(
                 'endereco',
-                fn() => $this->endereco
-            ),
+                fn () => $this->endereco ? new EnderecoResource($this->endereco) : null
+            )),
 
-            'pf' => $this->whenLoaded(
+            'pf' => $this->when($podeVerDadosPessoais, fn () => $this->whenLoaded(
                 'dadosPf',
                 fn() => $this->dadosPf
-            ),
+            )),
 
-            'pj' => $this->whenLoaded(
+            'pj' => $this->when($podeVerDadosPessoais, fn () => $this->whenLoaded(
                 'dadosPj',
                 fn() => $this->dadosPj
-            ),
+            )),
             'orcamentos' => $this->whenLoaded(
                 'orcamentos',
                 fn() => $this->orcamentos->map(fn ($orcamento) => [

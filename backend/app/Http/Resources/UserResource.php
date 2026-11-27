@@ -9,6 +9,10 @@ class UserResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $podeVerDadosPessoais = $request->user()?->is($this->resource)
+            || $request->user()?->hasRole('admin')
+            || $request->user()?->can('users.dados_sensiveis.ver');
+
         return [
             'id' => $this->id,
             'name' => $this->name,
@@ -30,7 +34,7 @@ class UserResource extends JsonResource
                 ->pluck('name')
                 ->unique()
                 ->values(),
-            'funcionario' => $this->whenLoaded(
+            'funcionario' => $this->when($podeVerDadosPessoais, fn () => $this->whenLoaded(
                 'funcionario',
                 fn () => $this->funcionario ? [
                     'telefone' => $this->funcionario->telefone,
@@ -40,7 +44,7 @@ class UserResource extends JsonResource
                         ? new EnderecoResource($this->funcionario->endereco)
                         : null,
                 ] : null
-            ),
+            )),
         ];
     }
 }

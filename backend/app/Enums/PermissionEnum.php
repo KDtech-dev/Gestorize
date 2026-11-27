@@ -8,6 +8,7 @@ enum PermissionEnum: string
     case CLIENTES_CRIAR = 'clientes.criar';
     case CLIENTES_EDITAR = 'clientes.editar';
     case CLIENTES_EXCLUIR = 'clientes.excluir';
+    case CLIENTES_DADOS_SENSIVEIS_VER = 'clientes.dados_sensiveis.ver';
 
     case PRODUTOS_VER = 'produtos.ver';
     case PRODUTOS_CRIAR = 'produtos.criar';
@@ -33,6 +34,7 @@ enum PermissionEnum: string
     case USERS_CRIAR = 'users.criar';
     case USERS_EDITAR = 'users.editar';
     case USERS_EXCLUIR = 'users.excluir';
+    case USERS_DADOS_SENSIVEIS_VER = 'users.dados_sensiveis.ver';
 
     case RELATORIOS_VER = 'relatorios.ver';
     case RELATORIOS_GERAR = 'relatorios.gerar';
@@ -47,6 +49,7 @@ enum PermissionEnum: string
             self::CLIENTES_CRIAR => 'Cadastrar clientes',
             self::CLIENTES_EDITAR => 'Editar clientes',
             self::CLIENTES_EXCLUIR => 'Excluir clientes',
+            self::CLIENTES_DADOS_SENSIVEIS_VER => 'Visualizar dados pessoais de clientes',
 
             self::PRODUTOS_VER => 'Visualizar produtos',
             self::PRODUTOS_CRIAR => 'Cadastrar produtos',
@@ -72,6 +75,7 @@ enum PermissionEnum: string
             self::USERS_CRIAR => 'Cadastrar usuários',
             self::USERS_EDITAR => 'Editar usuários',
             self::USERS_EXCLUIR => 'Excluir usuários',
+            self::USERS_DADOS_SENSIVEIS_VER => 'Visualizar dados pessoais de funcionários',
 
             self::RELATORIOS_VER => 'Visualizar relatórios',
             self::RELATORIOS_GERAR => 'Gerar relatórios',
@@ -85,6 +89,7 @@ enum PermissionEnum: string
     {
         return match ($this) {
             self::CLIENTES_VER,
+            self::CLIENTES_DADOS_SENSIVEIS_VER,
             self::CLIENTES_CRIAR,
             self::CLIENTES_EDITAR,
             self::CLIENTES_EXCLUIR => 'Clientes',
@@ -110,6 +115,7 @@ enum PermissionEnum: string
             self::VENDAS_ESTORNAR => 'Vendas',
 
             self::USERS_VER,
+            self::USERS_DADOS_SENSIVEIS_VER,
             self::USERS_CRIAR,
             self::USERS_EDITAR,
             self::USERS_EXCLUIR => 'Usuários',
@@ -126,10 +132,12 @@ enum PermissionEnum: string
     {
         return match ($this) {
             self::CLIENTES_VER,
+            self::CLIENTES_DADOS_SENSIVEIS_VER,
             self::PRODUTOS_VER,
             self::FORNECEDORES_VER,
             self::ORCAMENTOS_VER,
             self::USERS_VER,
+            self::USERS_DADOS_SENSIVEIS_VER,
             self::RELATORIOS_VER => 'Visualizar',
             self::VENDAS_VER => 'Visualizar',
 

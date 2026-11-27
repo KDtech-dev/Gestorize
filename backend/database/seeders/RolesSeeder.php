@@ -24,6 +24,7 @@ class RolesSeeder extends Seeder
 
             RoleEnum::GESTOR->value => [
                 P::CLIENTES_VER,
+                P::CLIENTES_DADOS_SENSIVEIS_VER,
                 P::CLIENTES_CRIAR,
                 P::CLIENTES_EDITAR,
                 P::PRODUTOS_VER,
@@ -39,6 +40,7 @@ class RolesSeeder extends Seeder
                 P::VENDAS_CRIAR,
                 P::VENDAS_ESTORNAR,
                 P::USERS_VER,
+                P::USERS_DADOS_SENSIVEIS_VER,
                 P::USERS_CRIAR,
                 P::USERS_EDITAR,
                 P::USERS_EXCLUIR,
