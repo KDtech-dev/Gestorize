@@ -2,8 +2,7 @@ import type { RootStackParamList, UserType } from '@context/types';
 
 export const can = (user: UserType | null, permission: string): boolean => {
   if (!user) return false;
-  // Global admins use explicit global routes; tenant actions follow the same
-  // permission list enforced by the API middleware.
+ 
   return !!user.permissions?.includes(permission);
 };
 
