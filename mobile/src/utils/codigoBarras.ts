@@ -19,7 +19,6 @@ export const codigo39Svg = (codigo: string, height = 64) => {
   const narrow = 2;
   const wide = 5;
   const gap = 2;
-  // Code 39 requires a clear quiet zone before and after the start/stop bars.
   let x = narrow * 10;
   const bars: string[] = [];
   [...valor].forEach((char, index) => {

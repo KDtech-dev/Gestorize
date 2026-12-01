@@ -225,7 +225,6 @@ const Relatorios = ({ navigation }: Props) => {
     try {
       const html = gerarHtmlRelatorio(reports, selectedPeriod);
 
-      // No navegador, criamos a janela com o HTML do relatório para imprimir/salvar como PDF.
       if (Platform.OS === 'web') {
         etapa = 'Abrir a impressão do navegador';
         imprimirHtmlNoNavegador(html);
