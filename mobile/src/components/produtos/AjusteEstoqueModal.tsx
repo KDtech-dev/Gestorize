@@ -7,7 +7,7 @@ import { ajustarEstoque, getMovimentacoes, MovimentacaoEstoque, TipoAjuste } fro
 import { getProduto } from '@api/apiProdutos';
 import { useTheme } from '@context/ThemeContext';
 import type { ProdutoType } from '@context/types';
-import { arredondarQuantidade, formatarQuantidade, lerQuantidade } from '@utils/quantidade';
+import { arredondarQuantidade, exibirQuantidade, lerQuantidade } from '@utils/quantidade';
 
 type Props = { produto: ProdutoType; visivel: boolean; onFechar: () => void; onAjustado: (estoque: number) => void };
 
@@ -80,7 +80,7 @@ export default function AjusteEstoqueModal({ produto, visivel, onFechar, onAjust
         <View style={[styles.painel, { backgroundColor: colors.surface }]}>
           <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.conteudo}>
             <Text style={[styles.titulo, { color: colors.text }]}>Ajustar estoque</Text>
-            <Text style={{ color: colors.muted }}>{produto.nome} · atual: {formatarQuantidade(estoque)} {unidade}</Text>
+            <Text style={{ color: colors.muted }}>{produto.nome} · atual: {exibirQuantidade(estoque)} {unidade}</Text>
             <View style={styles.tipos} accessibilityRole="radiogroup">
               {tipos.map(([id, nome]) => (
                 <Pressable
@@ -98,7 +98,7 @@ export default function AjusteEstoqueModal({ produto, visivel, onFechar, onAjust
             <Text style={{ color: colors.muted }}>
               {resultado === null
                 ? permiteFracao ? 'Aceita até 3 casas decimais.' : 'Use um número inteiro.'
-                : resultado < 0 ? 'A saída é maior que o estoque atual.' : `O estoque passará a ser ${formatarQuantidade(resultado)} ${unidade}.`}
+                : resultado < 0 ? 'A saída é maior que o estoque atual.' : `O estoque passará a ser ${exibirQuantidade(resultado)} ${unidade}.`}
             </Text>
             <TextInput accessibilityLabel="Motivo do ajuste" value={motivo} onChangeText={setMotivo} maxLength={255} placeholder="Motivo (ex.: compra, perda, conferência)" placeholderTextColor={colors.muted} style={campo} />
             <Button title={salvando ? 'Salvando...' : 'Registrar ajuste'} disabled={!podeSalvar} onPress={() => void salvar()} />
@@ -108,7 +108,7 @@ export default function AjusteEstoqueModal({ produto, visivel, onFechar, onAjust
             <ScrollView nestedScrollEnabled style={styles.historico}>
               {movimentacoes.map((item) => (
                 <View key={item.id} style={[styles.movimentacao, { borderColor: colors.border }]}>
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>{nomes[item.tipo]} {item.quantidade > 0 ? '+' : ''}{formatarQuantidade(item.quantidade)} · saldo {formatarQuantidade(item.saldo_novo)}</Text>
+                  <Text style={{ color: colors.text, fontWeight: '700' }}>{nomes[item.tipo]} {item.quantidade > 0 ? '+' : ''}{exibirQuantidade(item.quantidade)} · saldo {exibirQuantidade(item.saldo_novo)}</Text>
                   <Text style={{ color: colors.muted, fontSize: 12 }}>{new Date(item.created_at).toLocaleString('pt-BR')} · {item.usuario ?? 'Sistema'}{item.motivo ? ` · ${item.motivo}` : ''}</Text>
                 </View>
               ))}

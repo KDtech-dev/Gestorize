@@ -21,6 +21,16 @@ export function formatQuantity(value: unknown) {
   return Number(value ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 }
 
+export function limitQuantity(text: string, max: number, allowsFraction = false) {
+  if (!isValidQuantity(text, allowsFraction)) return { text, quantity: null };
+  const quantity = parseQuantity(text);
+  return quantity > max ? { text: editableQuantity(max), quantity: max } : { text, quantity };
+}
+
+export function editableQuantity(value: unknown) {
+  return formatQuantity(value).replace(/\./g, '');
+}
+
 export function receiptLines(items: ReceiptItem[] = []): ReceiptLine[] {
   return items.flatMap((item): ReceiptLine[] => {
     const quantity = Number(item.quantidade);

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import EditableTextCard from '@components/EditableTextCard';
 import { formatMoney } from '@core/utils/format';
 import { ProdutoType } from '@context/types';
-import { formatarQuantidade, lerQuantidade } from '@utils/quantidade';
+import { exibirQuantidade, lerQuantidade } from '@utils/quantidade';
 import { useTheme } from '@context/ThemeContext';
 
 export type OrcamentoItemForm = {
@@ -52,7 +52,7 @@ export default function OrcamentoItemCard({
       </View>
 
       <Text style={[styles.details, { color: colors.muted }]}>
-        {produto.categoria_titulo ?? 'Sem categoria'} · Estoque: {formatarQuantidade(produto.estoque)} {produto.unidade_medida_sigla ?? 'un.'}
+        {produto.categoria_titulo ?? 'Sem categoria'} · Estoque: {exibirQuantidade(produto.estoque)} {produto.unidade_medida_sigla ?? 'un.'}
       </Text>
 
       <View style={styles.fields}>

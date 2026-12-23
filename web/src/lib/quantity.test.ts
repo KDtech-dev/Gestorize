@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuantity, isValidQuantity, parseQuantity, receiptLines } from './quantity';
+import { editableQuantity, formatQuantity, isValidQuantity, limitQuantity, parseQuantity, receiptLines } from './quantity';
 
 describe('quantidade', () => {
   it('aceita vírgula e ponto como separador decimal', () => {
@@ -20,6 +20,18 @@ describe('quantidade', () => {
   it('formata no padrão brasileiro', () => {
     expect(formatQuantity(1.25)).toBe('1,25');
     expect(formatQuantity('3.000')).toBe('3');
+  });
+
+  it('limita ao estoque o número e o texto digitado', () => {
+    expect(limitQuantity('10', 3)).toEqual({ text: '3', quantity: 3 });
+    expect(limitQuantity('2', 3)).toEqual({ text: '2', quantity: 2 });
+    expect(limitQuantity('9', 2.5, true)).toEqual({ text: '2,5', quantity: 2.5 });
+    expect(limitQuantity('1,', 3, true)).toEqual({ text: '1,', quantity: null });
+  });
+
+  it('não usa separador de milhar no campo editável', () => {
+    expect(formatQuantity(1234.5)).toBe('1.234,5');
+    expect(parseQuantity(editableQuantity(1234.5))).toBe(1234.5);
   });
 
   it('mantém uma linha por unidade e agrupa frações no comprovante', () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 import { useTheme } from '@context/ThemeContext';
-import { formatarQuantidade, lerQuantidade, quantidadeValida } from '@utils/quantidade';
+import { formatarQuantidade, limitarQuantidade } from '@utils/quantidade';
 
 type Props = {
   rotulo: string;
@@ -17,8 +17,9 @@ export default function CampoQuantidade({ rotulo, valor, maximo, permiteFracao, 
 
   const alterar = (novo: string) => {
     if (!/^\d*[,.]?\d{0,3}$/.test(novo)) return;
-    setTexto(novo);
-    if (quantidadeValida(novo, permiteFracao)) onChange(Math.min(lerQuantidade(novo), maximo));
+    const limitada = limitarQuantidade(novo, maximo, permiteFracao);
+    setTexto(limitada.texto);
+    if (limitada.quantidade !== null) onChange(limitada.quantidade);
   };
 
   return (

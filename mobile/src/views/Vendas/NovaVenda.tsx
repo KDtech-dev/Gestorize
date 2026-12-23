@@ -33,7 +33,7 @@ import * as Print from 'expo-print';
 import { randomUUID } from 'expo-crypto';
 import CampoQuantidade from '@components/CampoQuantidade';
 import { adicionarAoCarrinho, CarrinhoItem, definirQuantidade } from '@utils/carrinho';
-import { formatarQuantidade, linhasComprovante } from '@utils/quantidade';
+import { exibirQuantidade, linhasComprovante } from '@utils/quantidade';
 import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 
 const lerDesconto = (valor: string, percentual: boolean) => percentual
@@ -364,7 +364,7 @@ export default function NovaVenda() {
               <View key={produto.id} style={[styles.cartRow, { borderColor: colors.border }]}>
                 <View style={styles.productCopy}>
                   <Text style={[styles.productName, { color: colors.text }]}>{produto.nome}</Text>
-                  <Text style={[styles.hint, { color: colors.muted }]}>{moeda(carrinho.find((item) => item.produto.id === produto.id)?.precoUnitario ?? produto.preco_venda)} cada · estoque {formatarQuantidade(produto.estoque)}</Text>
+                  <Text style={[styles.hint, { color: colors.muted }]}>{moeda(carrinho.find((item) => item.produto.id === produto.id)?.precoUnitario ?? produto.preco_venda)} cada · estoque {exibirQuantidade(produto.estoque)}</Text>
                 </View>
                 <Pressable onPress={() => atualizarQuantidade(produto.id, quantidade - 1)} accessibilityRole="button" accessibilityLabel={`Diminuir quantidade de ${produto.nome}`} hitSlop={8}><MaterialCommunityIcons name="minus-circle-outline" size={25} color={colors.primary} /></Pressable>
                 <CampoQuantidade rotulo={`Quantidade de ${produto.nome}`} valor={quantidade} maximo={Number(produto.estoque)} permiteFracao={Boolean(produto.unidade_medida_permite_fracao)} onChange={(valor) => atualizarQuantidade(produto.id, valor)} />

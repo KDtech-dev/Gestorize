@@ -1,4 +1,4 @@
-import { formatarQuantidade, lerQuantidade, linhasComprovante, quantidadeValida } from '@utils/quantidade';
+import { exibirQuantidade, formatarQuantidade, lerQuantidade, limitarQuantidade, linhasComprovante, quantidadeValida } from '@utils/quantidade';
 
 describe('quantidade', () => {
   it('lê vírgula e ponto', () => {
@@ -16,6 +16,18 @@ describe('quantidade', () => {
 
   it('usa vírgula na exibição', () => {
     expect(formatarQuantidade('2.500')).toBe('2,5');
+  });
+
+  it('separa o milhar só na exibição', () => {
+    expect(exibirQuantidade(1234.5)).toBe('1.234,5');
+    expect(lerQuantidade(formatarQuantidade(1234.5))).toBe(1234.5);
+  });
+
+  it('limita ao estoque o número e o texto digitado', () => {
+    expect(limitarQuantidade('10', 3)).toEqual({ texto: '3', quantidade: 3 });
+    expect(limitarQuantidade('2', 3)).toEqual({ texto: '2', quantidade: 2 });
+    expect(limitarQuantidade('9', 2.5, true)).toEqual({ texto: '2,5', quantidade: 2.5 });
+    expect(limitarQuantidade('1,', 3, true)).toEqual({ texto: '1,', quantidade: null });
   });
 
   it('lista uma linha por unidade e agrupa a fração', () => {

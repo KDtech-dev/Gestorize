@@ -1,4 +1,4 @@
-import { formatarQuantidade } from '@utils/quantidade';
+import { exibirQuantidade } from '@utils/quantidade';
 import { useState } from 'react';
 
 import {
@@ -185,7 +185,7 @@ const Produto = ({
                       { color: subText },
                     ]}
                   >
-                    Estoque: {formatarQuantidade(estoque)} {unidade ?? ''}
+                    Estoque: {exibirQuantidade(estoque)} {unidade ?? ''}
                   </Text>
                 </View>
               )}
