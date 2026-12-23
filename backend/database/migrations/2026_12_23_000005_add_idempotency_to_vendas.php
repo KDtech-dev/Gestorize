@@ -17,7 +17,9 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('vendas', fn (Blueprint $table) => $table->index('organization_id', 'vendas_org_rollback_index'));
+        if (! Schema::hasIndex('vendas', 'vendas_org_rollback_index')) {
+            Schema::table('vendas', fn (Blueprint $table) => $table->index('organization_id', 'vendas_org_rollback_index'));
+        }
         Schema::table('vendas', function (Blueprint $table) {
             $table->dropUnique('vendas_org_key_unique');
             $table->dropColumn(['idempotency_key', 'idempotency_hash']);
