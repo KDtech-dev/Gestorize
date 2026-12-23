@@ -87,7 +87,7 @@ Em uma instalação existente, aplique a migração com `php artisan migrate` a 
 
 Papéis, permissões, categorias e unidades de medida não são vinculados a uma organização. Os dados de demonstração de usuários e operação são vinculados à organização padrão para formar um fluxo de uso coerente.
 
-Usuários de demonstração, todos com a senha `123456`:
+Usuários de demonstração. A senha inicial é o valor de `DEMO_DEFAULT_PASSWORD` no `.env` (mínimo de 12 caracteres; sem ela o `TestUsersSeeder` para), e a troca é obrigatória no primeiro acesso:
 
 | Perfil | E-mail |
 |---|---|
