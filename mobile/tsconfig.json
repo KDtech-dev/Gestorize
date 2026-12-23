@@ -2,12 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
+    "types": ["jest"],
     "paths": {
       "@components/*": ["./src/components/*"],
       "@images*": ["./assets/images/*"],
       "@views/*": ["./src/views/*"],
-      "@routes/*": ["./routes/*"],
-      "@lib/*": ["./lib/*"],
       "@core/*": ["./src/@core/*"],
       "@App": ["./App.tsx"],
       "@context/*": ["./src/context/*"],
@@ -18,5 +17,6 @@
       "@assets/*": ["./assets/*"],
       "@schemas/*":["./src/schemas/*"]
     }
-  }
+  },
+  "exclude": ["node_modules", "dist", "eslint.config.mts"]
 }

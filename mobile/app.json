@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Gestorize",
+    "slug": "gestorize",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -12,7 +12,8 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.kdtech.gestorize"
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
@@ -22,14 +23,29 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "dev.kdtech.gestorize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store",
-      "expo-camera",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O Gestorize usa a câmera para ler códigos de barras e crachás.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Gestorize usa suas fotos para ilustrar produtos e cadastros.",
+          "microphonePermission": false
+        }
+      ],
       "expo-status-bar",
       "@react-native-community/datetimepicker"
     ]

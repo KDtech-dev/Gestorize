@@ -14,7 +14,7 @@ Consulte também o [README principal](../README.md), o [guia do backend](../back
 
 ```bash
 cd mobile
-npm install
+npm ci
 cp .env.example .env
 ```
 
@@ -41,6 +41,23 @@ npm run web
 ```
 
 Os comandos Android e iOS dependem de emulador ou dispositivo configurado. `npm run web` inicia a variante web do projeto Expo.
+
+## Verificações
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npx expo install --check
+```
+
+## Gerar instaladores
+
+`eas.json` traz os perfis `preview` (APK para distribuição interna) e `production`. Cadastre `EXPO_PUBLIC_API_URL` com a URL HTTPS da API nos ambientes `preview` e `production` do EAS antes de gerar. O identificador `dev.kdtech.gestorize`, em `app.json`, não pode mais ser trocado depois da primeira publicação nas lojas.
+
+```bash
+npx eas-cli build --profile preview --platform android
+```
 
 ## Recursos
 
