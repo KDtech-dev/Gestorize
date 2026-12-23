@@ -22,7 +22,7 @@ class CreateUserRequest extends FormRequest
             'role'                        => ['required', 'string', 'exists:roles,name', 'not_in:admin'],
             'funcionario.telefone'        => ['nullable', 'string', 'max:20'],
             'funcionario.data_nascimento' => ['nullable', 'date'],
-            'funcionario.cpf'             => ['nullable', 'string', 'size:11'],
+            'funcionario.cpf'             => ['required', 'string', 'size:11'],
             'endereco.cep'                => ['required', 'string', 'size:9'],
             'endereco.logradouro'         => ['required', 'string', 'max:255'],
             'endereco.numero'             => ['required', 'string', 'max:20'],

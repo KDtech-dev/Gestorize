@@ -5,11 +5,14 @@ namespace App\Services;
 use App\Facades\Upload;
 use App\Models\Funcionario;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class FuncionarioImagemService
 {
+    public function __construct(private AutoridadeService $autoridade) {}
+
     public function salvar(
         string $funcionarioId,
         UploadedFile $arquivo
@@ -22,6 +25,7 @@ class FuncionarioImagemService
                 ->findOrFail($funcionarioId);
 
             $user = $funcionario->user;
+            $this->autoridade->garantirGestaoDe(Auth::user(), $user);
 
             $avatarAnterior = $user->avatar;
 
@@ -52,6 +56,7 @@ class FuncionarioImagemService
                 ->findOrFail($funcionarioId);
 
             $user = $funcionario->user;
+            $this->autoridade->garantirGestaoDe(Auth::user(), $user);
 
             $avatarAnterior = $user->avatar;
 

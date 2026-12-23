@@ -16,11 +16,12 @@ class UpdateUserRequest extends FormRequest
 
     public function rules(): array
     {
-        $userId = $this->route('id');
+        $userId = $this->route('user');
 
         return [
             'name'                        => ['sometimes', 'string', 'max:255'],
             'email'                       => ['sometimes', 'email', Rule::unique('users', 'email')->ignore($userId)],
+            'current_password'            => ['sometimes', 'nullable', 'string'],
             'password'                    => ['sometimes', 'string', 'min:8', 'confirmed'],
             'role'                        => ['sometimes', 'string', 'exists:roles,name', 'not_in:admin'],
             'funcionario.telefone'        => ['sometimes', 'nullable', 'string', 'max:20'],

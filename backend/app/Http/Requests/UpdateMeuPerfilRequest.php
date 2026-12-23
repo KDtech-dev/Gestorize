@@ -19,6 +19,7 @@ class UpdateMeuPerfilRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId, 'id')],
+            'current_password' => ['sometimes', 'nullable', 'string'],
             'password' => ['sometimes', 'nullable', 'string', 'min:8'],
             'funcionario' => ['sometimes', 'array'],
             'funcionario.telefone' => ['nullable', 'string', 'max:20'],

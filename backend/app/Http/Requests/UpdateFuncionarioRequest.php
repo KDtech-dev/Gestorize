@@ -37,6 +37,7 @@ class UpdateFuncionarioRequest extends FormRequest
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255',],
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($funcionarioId, 'id'),],
+            'current_password' => ['sometimes', 'nullable', 'string'],
             'password' => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed',],
             'telefone' => ['sometimes', 'nullable', 'string', 'max:20',],
             'data_nascimento' => ['sometimes', 'nullable', 'date', 'before:today',],

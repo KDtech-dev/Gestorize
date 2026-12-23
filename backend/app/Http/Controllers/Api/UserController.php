@@ -19,7 +19,7 @@ class UserController extends Controller
 
     public function index(): JsonResponse
     {
-        $users = User::with('funcionario.endereco')->paginate(15);
+        $users = $this->userService->listar();
 
         return response()->json([
             'success' => true,

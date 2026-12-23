@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Funcionario;
 use App\Models\Organization;
 use App\Models\User;
 use Database\Seeders\RolesSeeder;
@@ -23,6 +24,7 @@ class UserAccessManagementTest extends TestCase
         $this->operador = User::factory()->create(['organization_id' => $this->organization->id]);
         $this->operador->syncRoles(['funcionario']);
         $this->operador->givePermissionTo(['users.ver', 'users.criar', 'users.editar']);
+        Funcionario::create(['id' => $this->operador->id, 'organization_id' => $this->organization->id, 'cpf' => '52998224725']);
     }
 
     private function novoUsuario(array $extra = []): array
@@ -92,14 +94,14 @@ class UserAccessManagementTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'pessoa.nova@example.com']);
     }
 
-    public function test_com_gerenciar_acessos_altera_as_proprias_permissoes(): void
+    public function test_com_gerenciar_acessos_so_concede_o_que_possui(): void
     {
         $this->operador->givePermissionTo('acessos.gerenciar');
         $this->actingAs($this->operador, 'sanctum');
 
         $this->putJson("/api/users/{$this->operador->id}", ['permissions' => ['users.ver', 'acessos.gerenciar', 'clientes.excluir']])
-            ->assertOk();
+            ->assertForbidden();
 
-        $this->assertTrue($this->operador->fresh()->hasPermissionTo('clientes.excluir'));
+        $this->assertFalse($this->operador->fresh()->hasPermissionTo('clientes.excluir'));
     }
 }

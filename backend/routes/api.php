@@ -48,7 +48,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('refresh', [AuthController::class, 'refresh']);
     Route::get('me', [AuthController::class, 'me']);
-    Route::put('me', [AuthController::class, 'atualizarMeuPerfil']);
+    Route::put('me', [AuthController::class, 'atualizarMeuPerfil'])->middleware('throttle:10,1');
     Route::get('/relatorios', [RelatorioController::class, 'index'])
         ->middleware('role_or_permission:admin|relatorios.ver');
 

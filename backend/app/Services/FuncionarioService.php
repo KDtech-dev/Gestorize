@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Endereco;
 use App\Models\Funcionario;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -10,31 +9,35 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
-
 
 class FuncionarioService
 {
-
-
     private const CAMPOS_USER = ['name', 'email'];
     private const CAMPOS_PERFIL = ['telefone', 'data_nascimento', 'cpf'];
+
+    public function __construct(
+        private AutoridadeService $autoridade,
+        private CredencialService $credenciais,
+        private EnderecoService $enderecos,
+    ) {}
 
     public function criar(array $dados): Funcionario
     {
         return DB::transaction(function () use ($dados) {
-            $endereco = isset($dados['endereco'])
-                ? Endereco::create($dados['endereco'])
-                : null;
+            $papel = $dados['role'] ?? 'funcionario';
+            $this->autoridade->garantirAtribuicaoDePapel(Auth::user(), null, $papel);
+
+            $endereco = $this->enderecos->salvar(null, $dados['endereco'] ?? null);
 
             $user = User::create([
-                'name'     => $dados['name'],
-                'email'    => $dados['email'],
+                'name' => $dados['name'],
+                'email' => $dados['email'],
                 'password' => $dados['password'],
-                'must_change_password' => ($dados['role'] ?? null) === 'gestor',
+                'must_change_password' => true,
             ]);
 
-            $this->definirAcesso($user, $dados);
+            $user->syncRoles([$papel]);
+            $this->definirPermissoes($user, $dados);
 
             $funcionario = $user->funcionario()->create([
                 ...Arr::only($dados, self::CAMPOS_PERFIL),
@@ -54,6 +57,7 @@ class FuncionarioService
             ))
             ->with(['user.roles', 'user.permissions', 'endereco'])
             ->latest()
+            ->orderBy('id')
             ->paginate(15);
     }
 
@@ -67,42 +71,56 @@ class FuncionarioService
         return DB::transaction(function () use ($id, $dados) {
             $funcionario = Funcionario::with(['user', 'endereco'])->findOrFail($id);
             $user = $funcionario->user;
+            $ator = Auth::user();
+            $proprio = $user->is($ator);
+
+            $this->autoridade->garantirGestaoDe($ator, $user);
+            if ($proprio) {
+                $this->credenciais->exigirSenhaAtual($user, $dados);
+            }
+            $this->definirPapel($user, $dados);
 
             $user->fill(Arr::only($dados, self::CAMPOS_USER));
+            $trocaCredencial = $user->isDirty('email');
             if (filled($dados['password'] ?? null)) {
                 $user->password = $dados['password'];
-                if (! $user->is(Auth::user())) {
-                    $user->must_change_password = true;
-                }
+                $user->must_change_password = $user->must_change_password || ! $proprio;
+                $trocaCredencial = true;
             }
             $user->save();
 
-            $funcionario->fill(Arr::only($dados, [...self::CAMPOS_PERFIL, 'endereco_id']))->save();
-
-            if (isset($dados['endereco'])) {
-                $funcionario->endereco
-                    ? $funcionario->endereco->update($dados['endereco'])
-                    : $funcionario->update([
-                        'endereco_id' => Endereco::create($dados['endereco'])->id,
-                    ]);
+            if ($trocaCredencial) {
+                $this->credenciais->revogarSessoes($proprio ? $ator : $user, $proprio);
             }
 
-            $this->definirAcesso($user, $dados);
+            $funcionario->fill(Arr::only($dados, [...self::CAMPOS_PERFIL, 'endereco_id']))->save();
+
+            if (is_array($dados['endereco'] ?? null)) {
+                $endereco = $this->enderecos->salvar($funcionario->endereco, $dados['endereco']);
+                $funcionario->update(['endereco_id' => $endereco?->id]);
+            }
+
+            $this->definirPermissoes($user, $dados);
 
             return $this->carregar($funcionario);
         });
     }
 
-
     public function deletar(string $id): void
     {
-        $funcionario = Funcionario::with(['user', 'endereco'])->findOrFail($id);
-        $avatar = $funcionario->user->avatar;
+        $avatar = DB::transaction(function () use ($id) {
+            $funcionario = Funcionario::with(['user', 'endereco'])->findOrFail($id);
+            $user = $funcionario->user;
 
-        DB::transaction(function () use ($funcionario) {
-            $funcionario->user->tokens()->delete();
-            $funcionario->user->delete();
+            $this->autoridade->garantirGestaoDe(Auth::user(), $user);
+            $this->autoridade->garantirOutroGestor($user);
+
+            $avatar = $user->avatar;
+            $user->tokens()->delete();
+            $user->delete();
             $funcionario->endereco?->delete();
+
+            return $avatar;
         });
 
         if ($avatar) {
@@ -110,26 +128,37 @@ class FuncionarioService
         }
     }
 
-    private function definirAcesso(User $user, array $dados): void
+    private function definirPapel(User $user, array $dados): void
     {
-        if (array_key_exists('role', $dados)) {
-            $user->syncRoles([$dados['role']]);
+        $papel = $dados['role'] ?? null;
+        if ($papel === null || $user->hasRole($papel)) {
+            return;
         }
 
-        if (array_key_exists('permissions', $dados)) {
-            if (! $user->hasRole('gestor') && in_array('vendas.estornar', $dados['permissions'] ?? [], true)) {
-                throw ValidationException::withMessages([
-                    'permissions' => ['A permissão de estorno de vendas só pode ser atribuída a um gestor.'],
-                ]);
+        $this->autoridade->garantirAtribuicaoDePapel(Auth::user(), $user, $papel);
+        if ($papel !== 'gestor') {
+            $this->autoridade->garantirOutroGestor($user);
+            if ($user->hasDirectPermission('vendas.estornar')) {
+                $user->revokePermissionTo('vendas.estornar');
             }
-            $doPapel = $user->getPermissionsViaRoles()->pluck('name')->all();
-            $extras  = array_values(array_diff($dados['permissions'] ?? [], $doPapel));
-            $user->syncPermissions($extras);
         }
+        $user->syncRoles([$papel]);
     }
 
-    private function carregar(Funcionario $f): Funcionario
+    private function definirPermissoes(User $user, array $dados): void
     {
-        return $f->fresh(['user.roles', 'user.permissions', 'endereco']);
+        if (! array_key_exists('permissions', $dados)) {
+            return;
+        }
+
+        $permissoes = $dados['permissions'] ?? [];
+        $this->autoridade->garantirConcessao(Auth::user(), $user, $permissoes);
+        $doPapel = $user->getPermissionsViaRoles()->pluck('name')->all();
+        $user->syncPermissions(array_values(array_diff($permissoes, $doPapel)));
+    }
+
+    private function carregar(Funcionario $funcionario): Funcionario
+    {
+        return $funcionario->fresh(['user.roles', 'user.permissions', 'endereco']);
     }
 }

@@ -50,7 +50,7 @@ class RedefinicaoSenhaTest extends TestCase
     public function test_gestor_que_troca_a_propria_senha_em_funcionarios_nao_e_obrigado_a_troca_la(): void
     {
         $this->actingAs($this->gestor, 'sanctum')
-            ->putJson("/api/funcionarios/{$this->gestor->id}", $this->novaSenha('minhaSenhaNova1'))
+            ->putJson("/api/funcionarios/{$this->gestor->id}", ['current_password' => '123456', ...$this->novaSenha('minhaSenhaNova1')])
             ->assertOk();
 
         $this->assertFalse($this->gestor->fresh()->must_change_password);
@@ -73,6 +73,7 @@ class RedefinicaoSenhaTest extends TestCase
             ->putJson('/api/me', [
                 'name' => $this->gestor->name,
                 'email' => $this->gestor->email,
+                'current_password' => '123456',
                 'password' => 'minhaSenhaNova1',
             ])
             ->assertOk();
