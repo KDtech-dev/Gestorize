@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { Alert, Box, Button, ButtonBase, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { canSell, useAuth } from '@/context/AuthContext';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { SalesCheckout, type DiscountMode, type SaleCustomer, type SaleQuote } from '@/components/sales/SalesCheckout';
 import type { PaymentMethod } from '@/components/sales/types';
 import { useToast } from '@/context/ToastContext';
@@ -49,13 +49,13 @@ export function SalesDesk() {
   const [returnBadgeCode, setReturnBadgeCode] = useState('');
   const [returnPassword, setReturnPassword] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [cart, setCart] = useState<CartRow[]>([]);
   const [search, setSearch] = useState('');
   const [showResults, setShowResults] = useState(false);
-  const [customerId, setCustomerId] = useState('');
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const customerId = selectedCustomer?.id ?? '';
   const [quoteId, setQuoteId] = useState('');
   const [discountMode, setDiscountMode] = useState<DiscountMode>('percent');
   const [discountInput, setDiscountInput] = useState('');
@@ -72,38 +72,34 @@ export function SalesDesk() {
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanKeysRef = useRef({ lastAt: 0, rapidKeys: 0 });
 
+  const salesPath = can('vendas.ver') ? '/vendas' : '/vendas/minhas';
+
   const load = async () => {
-    const [productData, salesData, customerData, quoteData] = await Promise.all([
-      apiFetch<unknown>('/produtos'), can('vendas.ver') ? apiFetch<unknown>('/vendas') : canSell(user) ? apiFetch<unknown>('/vendas/minhas') : Promise.resolve([]),
-      can('clientes.ver') ? apiFetch<unknown>('/clientes') : Promise.resolve([]),
-      can('orcamentos.ver') ? apiFetch<unknown>('/orcamentos') : Promise.resolve([]),
+    const [productData, salesData, quoteData] = await Promise.all([
+      apiFetch<unknown>('/produtos'),
+      can('vendas.ver') || canSell(user) ? apiFetch<unknown>(`${salesPath}?por_pagina=30`) : Promise.resolve([]),
+      can('orcamentos.ver') ? apiFetch<unknown>('/orcamentos?vendavel=1') : Promise.resolve([]),
     ]);
-    const loadedSales = list<Sale>(salesData);
     const loadedProducts = list<Product>(productData);
-    const loadedCustomers = list<Customer>(customerData);
-    const loadedQuotes = list<Quote>(quoteData);
-    const soldQuoteIds = new Set(loadedSales.filter((sale) => sale.status !== 'estornada').map((sale) => sale.orcamento_id).filter((id): id is string => Boolean(id)));
     setProducts(loadedProducts);
-    setSales(loadedSales);
-    setCustomers(loadedCustomers);
-    const available = loadedQuotes.filter((quote) => quote.status === 'aprovado' && !soldQuoteIds.has(quote.id));
-    setQuotes(available);
-    return { sales: loadedSales, products: loadedProducts, customers: loadedCustomers, quotes: available };
+    setSales(list<Sale>(salesData));
+    setQuotes(list<Quote>(quoteData));
+    return loadedProducts;
   };
 
   useEffect(() => {
     setDateLabel(new Date().toLocaleDateString('pt-BR'));
-    load().then((data) => {
+    load().then(async (loadedProducts) => {
       if (!returnedSaleId) return;
-      const sale = data.sales.find((item) => item.id === returnedSaleId && item.status === 'estornada');
+      const sale = list<Sale>(await apiFetch<unknown>(`${salesPath}?id=${encodeURIComponent(returnedSaleId)}`)).find((item) => item.status === 'estornada');
       if (!sale) throw new Error('A venda estornada não foi encontrada para recuperar o carrinho.');
       const rows = (sale.itens ?? []).map((item) => {
-        const product = data.products.find((candidate) => candidate.id === item.produto_id);
+        const product = loadedProducts.find((candidate) => candidate.id === item.produto_id);
         return product ? { produto: product, quantidade: Number(item.quantidade), precoUnitario: sale.orcamento_id ? Number(item.preco_unitario) : undefined } : null;
       });
       if (rows.some((row) => row === null)) throw new Error('Não foi possível localizar todos os produtos da venda estornada.');
       setCart(rows as CartRow[]);
-      setCustomerId(sale.cliente_id ?? '');
+      setSelectedCustomer(sale.cliente_id ? { id: sale.cliente_id, nome: sale.cliente_nome ?? 'Cliente' } : null);
       setQuoteId(sale.orcamento_id ?? '');
       setDiscountMode('amount');
       setDiscountInput(Number(sale.desconto ?? 0).toFixed(2));
@@ -134,7 +130,6 @@ export function SalesDesk() {
     : money(appliedDiscount);
   const itemCount = cart.reduce((sum, item) => sum + item.quantidade, 0);
   const selectedQuote = quotes.find((quote) => quote.id === quoteId);
-  const selectedCustomer = customers.find((customer) => customer.id === customerId) ?? null;
   const availableQuotes = quotes.filter((quote) => !customerId || quote.cliente_id === customerId);
   const quoteItemsComplete = !selectedQuote || cart.length === selectedQuote.itens.length;
   const quoteStockAvailable = cart.every((row) => row.quantidade <= row.produto.estoque);
@@ -245,14 +240,14 @@ export function SalesDesk() {
     }
     const cartRows = [...groupedRows.values()].map(({ total: _total, ...row }) => row);
     setCart(cartRows);
-    setCustomerId(quote.cliente_id);
+    setSelectedCustomer(quote.cliente ?? { id: quote.cliente_id, nome: 'Cliente do orçamento' });
     if (quoteRows.length !== quote.itens.length) setError('Um ou mais produtos deste orçamento não estão disponíveis para venda.');
     else if (cartRows.some((row) => row.quantidade > row.produto.estoque)) setError('O estoque atual não cobre todos os itens do orçamento selecionado.');
   };
 
   const selectCustomer = (customer: Customer | null) => {
     const nextCustomerId = customer?.id ?? '';
-    setCustomerId(nextCustomerId);
+    setSelectedCustomer(customer);
     if (quoteId && quotes.find((quote) => quote.id === quoteId)?.cliente_id !== nextCustomerId) {
       setQuoteId('');
       setCart([]);
@@ -269,9 +264,12 @@ export function SalesDesk() {
       setReceipt(sale);
       saleKeyRef.current = newUuid();
       showToast('Venda registrada com sucesso. O estoque foi atualizado.', 'success');
-      setCart([]); setCustomerId(''); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setPaymentMethod('pix');
+      setCart([]); setSelectedCustomer(null); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setPaymentMethod('pix');
       load().catch(() => showToast('Venda registrada. Não foi possível atualizar o histórico agora.', 'warning'));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível registrar a venda.'); }
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 409) saleKeyRef.current = newUuid();
+      setError(reason instanceof Error ? reason.message : 'Não foi possível registrar a venda.');
+    }
     finally { setBusy(false); }
   }
 
@@ -396,7 +394,6 @@ export function SalesDesk() {
         <SalesCheckout
           canSelectCustomer={can('clientes.ver')}
           canSelectQuote={can('orcamentos.ver')}
-          customers={customers}
           selectedCustomer={selectedCustomer}
           availableQuotes={availableQuotes}
           selectedQuote={selectedQuote ?? null}
@@ -420,7 +417,7 @@ export function SalesDesk() {
           onDiscountChange={setDiscountInput}
           onPaymentMethodChange={setPaymentMethod}
           onFinish={() => void registerSale()}
-          onCancel={() => { saleKeyRef.current = newUuid(); setCart([]); setCustomerId(''); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setError(''); }}
+          onCancel={() => { saleKeyRef.current = newUuid(); setCart([]); setSelectedCustomer(null); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setError(''); }}
         />
       </Box>
 

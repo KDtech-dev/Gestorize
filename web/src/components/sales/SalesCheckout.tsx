@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import { Autocomplete, Box, Button, InputAdornment, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import type { PaymentMethod } from './types';
 import { money } from './types';
+import { CustomerSearch } from './CustomerSearch';
 
 export type SaleCustomer = { id: string; nome: string };
 export type SaleQuote = {
@@ -20,7 +21,6 @@ export type DiscountMode = 'percent' | 'amount';
 type Props = {
   canSelectCustomer: boolean;
   canSelectQuote: boolean;
-  customers: SaleCustomer[];
   selectedCustomer: SaleCustomer | null;
   availableQuotes: SaleQuote[];
   selectedQuote: SaleQuote | null;
@@ -64,15 +64,7 @@ export function SalesCheckout(props: Props) {
 
     {props.canSelectCustomer && <Paper className="sales-checkout-card sales-context-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>
       <Typography sx={{ mb: 1, fontSize: 14, fontWeight: 800 }}>Cliente</Typography>
-      <Autocomplete
-        options={props.customers}
-        value={props.selectedCustomer}
-        onChange={(_, customer) => props.onSelectCustomer(customer)}
-        getOptionLabel={(customer) => customer.nome}
-        isOptionEqualToValue={(option, value) => option.id === value.id}
-        noOptionsText="Nenhum cliente encontrado."
-        renderInput={(params) => <TextField {...params} placeholder="Buscar cliente..." size="small" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '8px', bgcolor: 'var(--card)', color: 'var(--ink)', fontSize: 12 } }} />}
-      />
+      <CustomerSearch value={props.selectedCustomer} onChange={props.onSelectCustomer} />
     </Paper>}
 
     {props.canSelectQuote && <Paper className="sales-checkout-card sales-context-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>

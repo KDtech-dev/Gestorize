@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { apiFetch } from '@/lib/api';
+import { usePagedList } from '@/lib/usePagedList';
+import { useSummary } from '@/lib/useSummary';
 import { formatQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
 import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPagination, EntitySummaryCard } from '@/components/entities/EntityPageParts';
@@ -84,7 +86,7 @@ function QuoteFilters({ search, status, count, onSearch, onStatus }: { search: s
       <FormControl fullWidth className="client-type-select-field">
         <InputLabel id="quote-status-label">Status do orçamento</InputLabel>
         <Select labelId="quote-status-label" id="quote-status-select" value={status} label="Status do orçamento" onChange={(event) => onStatus(String(event.target.value))} MenuProps={{ disablePortal: true, slotProps: { paper: { sx: { backgroundColor: 'var(--card)', color: 'var(--ink)' } } } }}>
-          <MenuItem value="">Todos os status</MenuItem><MenuItem value="pendente">Pendente</MenuItem><MenuItem value="aprovado">Aprovado</MenuItem><MenuItem value="vendido">Vendido</MenuItem><MenuItem value="cancelado">Cancelado</MenuItem>
+          <MenuItem value="">Todos os status</MenuItem><MenuItem value="pendente">Pendente</MenuItem><MenuItem value="aprovado">Aprovado</MenuItem><MenuItem value="vendido">Vendido</MenuItem>
         </Select>
       </FormControl>
     </div>
@@ -94,47 +96,31 @@ function QuoteFilters({ search, status, count, onSearch, onStatus }: { search: s
 export function QuotesPage() {
   const router = useRouter();
   const { can } = useAuth();
-  const [quotes, setQuotes] = useState<Quote[]>([]);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { items: pageItems, total, totalPages, loading, error: listError, reload } = usePagedList<Quote>('/orcamentos', { busca: search, status }, page, PAGE_SIZE, setPage);
+  const { summary, reload: reloadSummary } = useSummary();
+  const [actionError, setError] = useState('');
+  const error = actionError || listError;
   const canCreate = can('orcamentos.criar');
   const canEdit = can('orcamentos.editar');
   const canDelete = can('orcamentos.excluir');
   const canApprove = can('orcamentos.aprovar');
 
-  const reload = async () => setQuotes(unwrapList(await apiFetch<unknown>('/orcamentos')));
-  useEffect(() => {
-    apiFetch<unknown>('/orcamentos')
-      .then((payload) => setQuotes(unwrapList(payload)))
-      .catch((reason) => setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os orçamentos.'))
-      .finally(() => setLoading(false));
-  }, []);
-  const filtered = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    return quotes.filter((quote) => {
-      const matchesStatus = !status || statusOf(quote) === status;
-      const matchesSearch = !term || [quote.titulo, clientName(quote)].some((value) => String(value ?? '').toLocaleLowerCase().includes(term));
-      return matchesStatus && matchesSearch;
-    });
-  }, [quotes, search, status]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const refresh = () => { setError(''); reload(); reloadSummary(); };
 
   async function deleteQuote(quote: Quote) {
     if (!window.confirm(`Excluir ${String(quote.titulo ?? 'este orçamento')}? Essa ação não pode ser desfeita.`)) return;
     try {
       await apiFetch(`/orcamentos/${quote.id}`, { method: 'DELETE' });
-      await reload();
+      refresh();
       if (selectedId === String(quote.id)) setSelectedId(null);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível excluir o orçamento.'); }
   }
   async function approveQuote(quote: Quote) {
-    try { await apiFetch(`/orcamentos/${quote.id}/aprovar`, { method: 'PATCH' }); await reload(); }
+    try { await apiFetch(`/orcamentos/${quote.id}/aprovar`, { method: 'PATCH' }); refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível aprovar o orçamento.'); }
   }
   function changeFilter(value: string, setter: (value: string) => void) { setter(value); setPage(1); }
@@ -142,16 +128,16 @@ export function QuotesPage() {
   return <div className="clients-page quotes-page">
     <EntityPageHeading eyebrow="VENDAS E NEGOCIAÇÃO" icon="mdi:file-document-outline" title="Orçamentos" description="Crie propostas, acompanhe aprovações e consulte os valores negociados." createLabel="Novo orçamento" canCreate={canCreate} onCreate={() => router.push('/orcamentos/nova')} />
     <section className="client-summary-grid quote-summary-grid" aria-label="Resumo de orçamentos">
-      <EntitySummaryCard label="Total de orçamentos" value={loading ? '—' : quotes.length} icon="mdi:file-document-multiple-outline" color="#005CE4" />
-      <EntitySummaryCard label="Pendentes" value={loading ? '—' : quotes.filter((quote) => statusOf(quote) === 'pendente').length} icon="mdi:clock-outline" color="#e78a12" />
-      <EntitySummaryCard label="Aprovados" value={loading ? '—' : quotes.filter((quote) => statusOf(quote) === 'aprovado').length} icon="mdi:check-circle-outline" color="#0f9f73" />
-      <EntitySummaryCard label="Convertidos em venda" value={loading ? '—' : quotes.filter((quote) => statusOf(quote) === 'vendido').length} icon="mdi:cash-check" color="#8b5cf6" />
+      <EntitySummaryCard label="Total de orçamentos" value={summary?.orcamentos ?? '—'} icon="mdi:file-document-multiple-outline" color="#005CE4" />
+      <EntitySummaryCard label="Pendentes" value={summary?.orcamentos_pendentes ?? '—'} icon="mdi:clock-outline" color="#e78a12" />
+      <EntitySummaryCard label="Aprovados" value={summary?.orcamentos_aprovados ?? '—'} icon="mdi:check-circle-outline" color="#0f9f73" />
+      <EntitySummaryCard label="Convertidos em venda" value={summary?.orcamentos_vendidos ?? '—'} icon="mdi:cash-check" color="#8b5cf6" />
     </section>
     <section className="client-directory">
-      <QuoteFilters search={search} status={status} count={filtered.length} onSearch={(value) => changeFilter(value, setSearch)} onStatus={(value) => changeFilter(value, setStatus)} />
+      <QuoteFilters search={search} status={status} count={total} onSearch={(value) => changeFilter(value, setSearch)} onStatus={(value) => changeFilter(value, setStatus)} />
       {error && <div className="inline-error">{error}</div>}
       {loading ? <div className="table-loading"><span className="spinner" />Carregando orçamentos…</div> : pageItems.length ? <div className="client-card-grid">{pageItems.map((quote) => <QuoteCard key={String(quote.id)} quote={quote} selected={selectedId === String(quote.id)} canEdit={canEdit} canDelete={canDelete} canApprove={canApprove} onSelect={() => setSelectedId(selectedId === String(quote.id) ? null : String(quote.id))} onEdit={() => router.push(`/orcamentos/nova?id=${encodeURIComponent(String(quote.id))}`)} onDelete={() => void deleteQuote(quote)} onApprove={() => void approveQuote(quote)} />)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon icon="mdi:file-document-outline" /></span><h2>{search || status ? 'Nenhum orçamento encontrado' : 'Ainda não há orçamentos'}</h2><p>{search || status ? 'Ajuste a busca ou o status para ver outras propostas.' : 'Crie o primeiro orçamento para registrar uma proposta comercial.'}</p></div>}
-      {!loading && <EntityPagination noun="orçamentos" page={currentPage} totalPages={totalPages} total={filtered.length} from={(currentPage - 1) * PAGE_SIZE + 1} to={Math.min(currentPage * PAGE_SIZE, filtered.length)} onChange={setPage} />}
+      {!loading && <EntityPagination noun="orçamentos" page={page} totalPages={totalPages} total={total} from={(page - 1) * PAGE_SIZE + 1} to={Math.min(page * PAGE_SIZE, total)} onChange={setPage} />}
     </section>
   </div>;
 }
