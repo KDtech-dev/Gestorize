@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
+import { formatCnpj, formatCpf } from '@/lib/documents';
 import { apiFetch } from '@/lib/api';
 import { usePagedList } from '@/lib/usePagedList';
 import { useSummary } from '@/lib/useSummary';
@@ -31,11 +32,7 @@ function clientIcon(client: Client) {
 
 function clientDocument(client: Client) {
   const business = String(client.tipo ?? '').toLowerCase() === 'pj';
-  const raw = String(business ? client.pj?.cnpj ?? '' : client.pf?.cpf ?? '');
-  const digits = raw.replace(/\D/g, '');
-  if (!business && digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  if (business && digits.length === 14) return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-  return raw || (business ? 'CNPJ não informado' : 'CPF não informado');
+  return business ? formatCnpj(client.pj?.cnpj) || 'CNPJ não informado' : formatCpf(client.pf?.cpf) || 'CPF não informado';
 }
 
 function ClientCard({ client, selected, onSelect, onEdit, onDelete }: { client: Client; selected: boolean; onSelect: () => void; onEdit: () => void; onDelete: () => void }) {

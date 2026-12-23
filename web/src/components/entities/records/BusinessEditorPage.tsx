@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { MenuItem, TextField } from '@mui/material';
 import { UserAvatar } from '@/components/UserAvatar';
+import { cleanCnpj, formatCnpj, formatCpf } from '@/lib/documents';
 import { apiFetch } from '@/lib/api';
 import { isValidQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
@@ -25,8 +26,8 @@ type Props = { module: Module; recordId?: string };
 const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
 function displayValue(name: string, value: unknown) {
   const raw = String(value ?? '');
-  if (name === 'cnpj') { const d = digits(raw, 14); return `${d.slice(0, 2)}${d.length > 2 ? `.${d.slice(2, 5)}` : ''}${d.length > 5 ? `.${d.slice(5, 8)}` : ''}${d.length > 8 ? `/${d.slice(8, 12)}` : ''}${d.length > 12 ? `-${d.slice(12)}` : ''}`; }
-  if (name === 'cpf') { const d = digits(raw, 11); return `${d.slice(0, 3)}${d.length > 3 ? `.${d.slice(3, 6)}` : ''}${d.length > 6 ? `.${d.slice(6, 9)}` : ''}${d.length > 9 ? `-${d.slice(9)}` : ''}`; }
+  if (name === 'cnpj') return formatCnpj(raw);
+  if (name === 'cpf') return formatCpf(raw);
   if (name === 'telefone') { const d = digits(raw, 11); if (d.length < 3) return d; const split = d.length > 7 ? d.length - 4 : d.length; return `(${d.slice(0, 2)}) ${d.slice(2, split)}${d.length > split ? `-${d.slice(split)}` : ''}`; }
   if (name === 'endereco.cep') { const d = digits(raw, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; }
   return raw;
@@ -49,7 +50,7 @@ function record(payload: unknown): Row {
   return current ?? {};
 }
 function Input({ label, name, value, onChange, type = 'text', required, hint, disabled, onBlur, placeholder, large = false }: { label: string; name: string; value: unknown; onChange: (name: string, value: string) => void; type?: string; required?: boolean; hint?: string; disabled?: boolean; onBlur?: () => void; placeholder?: string; large?: boolean }) {
-  return <div className={styles.field}><TextField fullWidth variant="outlined" label={label} name={name} type={type} value={displayValue(name, value)} placeholder={placeholder} onChange={(event) => onChange(name, ['cnpj', 'cpf', 'telefone', 'endereco.cep'].includes(name) ? digits(event.target.value, name === 'cnpj' ? 14 : name === 'cpf' ? 11 : name === 'endereco.cep' ? 8 : 11) : event.target.value)} onBlur={onBlur} required={required} disabled={disabled} helperText={hint} sx={large ? entityQuoteFieldSx : entityFieldSx} slotProps={{ inputLabel: { shrink: !!placeholder || type === 'date' } }} /></div>;
+  return <div className={styles.field}><TextField fullWidth variant="outlined" label={label} name={name} type={type} value={displayValue(name, value)} placeholder={placeholder} onChange={(event) => onChange(name, name === 'cnpj' ? cleanCnpj(event.target.value) : ['cpf', 'telefone', 'endereco.cep'].includes(name) ? digits(event.target.value, name === 'cpf' ? 11 : name === 'endereco.cep' ? 8 : 11) : event.target.value)} onBlur={onBlur} required={required} disabled={disabled} helperText={hint} sx={large ? entityQuoteFieldSx : entityFieldSx} slotProps={{ inputLabel: { shrink: !!placeholder || type === 'date' } }} /></div>;
 }
 
 export function BusinessEditorPage({ module, recordId }: Props) {
@@ -131,7 +132,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
   const quoteItemsValid = (form.itens ?? []).some((item: Row) => !!item.produto_id)
     && (form.itens ?? []).filter((item: Row) => item.produto_id).every((item: Row) => isValidQuantity(item.quantidade, allowsFraction(item.produto_id)));
   const requiredValid = module === 'fornecedores'
-    ? !!String(form.nome ?? '').trim() && String(form.cnpj ?? '').replace(/\D/g, '').length === 14
+    ? !!String(form.nome ?? '').trim() && cleanCnpj(form.cnpj).length === 14
     : module === 'funcionarios'
       ? !!String(form.name ?? '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(form.email ?? '')) && String(form.cpf ?? '').replace(/\D/g, '').length === 11 && !!form.data_nascimento && (edit || String(form.password ?? '').length >= 8) && (!form.password || (String(form.password).length >= 8 && form.password === form.password_confirmation))
       : !!String(form.titulo ?? '').trim() && !!form.cliente_id && quoteItemsValid;
@@ -170,9 +171,9 @@ export function BusinessEditorPage({ module, recordId }: Props) {
     try {
       let payload: Row = { ...form };
       if (module === 'fornecedores') {
-        const parsed = fornecedorSchema.safeParse({ ...payload, cnpj: String(payload.cnpj ?? '').replace(/\D/g, ''), categoria_ids: (payload.categoria_ids ?? []).map(String) });
+        const parsed = fornecedorSchema.safeParse({ ...payload, cnpj: cleanCnpj(payload.cnpj), categoria_ids: (payload.categoria_ids ?? []).map(String) });
         if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Revise os dados do fornecedor.');
-        payload = { nome: String(payload.nome).trim(), cnpj: String(parsed.data.cnpj).replace(/\D/g, ''), email: payload.email || null, telefone: String(payload.telefone ?? '').replace(/\D/g, '') || null, categoria_ids: parsed.data.categoria_ids, nome_responsavel: payload.nome_responsavel || null, chave_pix: payload.chave_pix || null, endereco: { ...(payload.endereco ?? {}), cep: digits(String(payload.endereco?.cep ?? ''), 8), estado: String(payload.endereco?.estado ?? '').toUpperCase() } };
+        payload = { nome: String(payload.nome).trim(), cnpj: parsed.data.cnpj, email: payload.email || null, telefone: String(payload.telefone ?? '').replace(/\D/g, '') || null, categoria_ids: parsed.data.categoria_ids, nome_responsavel: payload.nome_responsavel || null, chave_pix: payload.chave_pix || null, endereco: { ...(payload.endereco ?? {}), cep: digits(String(payload.endereco?.cep ?? ''), 8), estado: String(payload.endereco?.estado ?? '').toUpperCase() } };
       } else if (module === 'funcionarios') {
         if (String(payload.password ?? '').length > 0 && String(payload.password).length < 8) throw new Error('A senha deve ter pelo menos 8 caracteres.');
         if (payload.password && payload.password !== payload.password_confirmation) throw new Error('As senhas não correspondem.');
@@ -248,7 +249,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
           <header className={styles.sectionHeading}><span>01</span><div><h2 id="supplier-data-title">Identificação e contato</h2><p>Dados principais para reconhecer e contatar o fornecedor.</p></div></header>
           <div className={`${styles.grid} ${styles.supplierGrid}`}>
             <Input label="Nome" name="nome" value={form.nome} onChange={change} required placeholder="Ex.: Distribuidora Central" />
-            <Input label="CNPJ" name="cnpj" value={form.cnpj} onChange={change} required hint="Informe os 14 dígitos do CNPJ." placeholder="00.000.000/0000-00" />
+            <Input label="CNPJ" name="cnpj" value={form.cnpj} onChange={change} required hint="Informe os 14 caracteres do CNPJ." placeholder="00.000.000/0000-00" />
             <Input label="E-mail" name="email" value={form.email} onChange={change} type="email" placeholder="contato@empresa.com.br" />
             <Input label="Telefone" name="telefone" value={form.telefone} onChange={change} placeholder="(11) 99999-9999" />
             <Input label="Responsável" name="nome_responsavel" value={form.nome_responsavel} onChange={change} placeholder="Nome do responsável" />

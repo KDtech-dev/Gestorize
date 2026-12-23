@@ -61,7 +61,7 @@ export function ClientEditorFields({ form, onChange, errors = {}, onBlur, cepSta
     </section> : <section className={`${styles.section} ${styles.detailSection}`} aria-labelledby="client-business-title">
       <header className={styles.sectionHeading}><span>02</span><div><h3 id="client-business-title">Dados da pessoa jurídica</h3><p>Informe os dados da empresa e de seu responsável.</p></div></header>
       <div className={styles.fieldGrid}>
-        <ClientField label="CNPJ" name="pj.cnpj" value={form.pj?.cnpj} onChange={onChange} required error={errors['pj.cnpj']} onBlur={onBlur} placeholder="00.000.000/0000-00" inputMode="numeric" />
+        <ClientField label="CNPJ" name="pj.cnpj" value={form.pj?.cnpj} onChange={onChange} required error={errors['pj.cnpj']} onBlur={onBlur} placeholder="00.000.000/0000-00" />
         <ClientField label="Razão social" name="pj.razao_social" value={form.pj?.razao_social} onChange={onChange} required error={errors['pj.razao_social']} onBlur={onBlur} placeholder="Ex.: Comércio e Serviços Ltda." />
         <ClientField label="Nome fantasia" name="pj.nome_fantasia" value={form.pj?.nome_fantasia} onChange={onChange} error={errors['pj.nome_fantasia']} onBlur={onBlur} placeholder="Ex.: Loja Central" />
         <ClientField label="Responsável" name="pj.nome_responsavel" value={form.pj?.nome_responsavel} onChange={onChange} required error={errors['pj.nome_responsavel']} onBlur={onBlur} placeholder="Nome do responsável" />

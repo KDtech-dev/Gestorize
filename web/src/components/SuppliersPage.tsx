@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
+import { formatCnpj } from '@/lib/documents';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -18,12 +19,6 @@ function unwrapList(payload: unknown): Supplier[] {
   return Array.isArray(current) ? current as Supplier[] : [];
 }
 
-function cnpj(value: unknown) {
-  const raw = String(value ?? '');
-  const digits = raw.replace(/\D/g, '');
-  return digits.length === 14 ? digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : raw || 'CNPJ não informado';
-}
-
 function SupplierCard({ supplier, selected, onSelect, onEdit, onDelete }: { supplier: Supplier; selected: boolean; onSelect: () => void; onEdit: () => void; onDelete: () => void }) {
   const name = String(supplier.nome ?? 'Fornecedor');
   const categories = Array.isArray(supplier.categorias) ? supplier.categorias as Supplier[] : [];
@@ -32,7 +27,7 @@ function SupplierCard({ supplier, selected, onSelect, onEdit, onDelete }: { supp
     <div className="client-card-top supplier-card-top">
       <button type="button" className="client-card-identity" onClick={onSelect} aria-expanded={selected}>
         <UserAvatar name={name} imageUrl={supplier.avatar_url ?? supplier.avatar} fallbackIcon="mdi:truck-outline" size={58} className="client-card-avatar supplier-card-avatar" />
-        <span className="client-card-identity-copy"><strong title={name}>{name}</strong><span>{cnpj(supplier.cnpj)}</span></span>
+        <span className="client-card-identity-copy"><strong title={name}>{name}</strong><span>{formatCnpj(supplier.cnpj) || 'CNPJ não informado'}</span></span>
       </button>
       <span className="supplier-primary-category" tabIndex={0} aria-label={categoryNames.length ? `Ramo principal: ${categoryNames[0]}. Passe o cursor para ver todos os ramos.` : 'Fornecedor sem ramo de atividade'} data-tooltip={categoryNames.length ? `Ramos: ${categoryNames.join(', ')}` : 'Sem ramo de atividade'}><span>{categoryNames[0] || 'Sem ramo'}</span></span>
     </div>
@@ -99,7 +94,7 @@ export function SuppliersPage() {
     return suppliers.filter((supplier) => {
       const categoryNames = Array.isArray(supplier.categorias) ? supplier.categorias.map((item: Supplier) => String(item.nome ?? '')) : [];
       const matchesCategory = !category || categoryNames.includes(category);
-      const matchesSearch = !term || [supplier.nome, supplier.cnpj, supplier.email, supplier.telefone, supplier.nome_responsavel, ...categoryNames].some((value) => String(value ?? '').toLocaleLowerCase().includes(term));
+      const matchesSearch = !term || [supplier.nome, supplier.cnpj, formatCnpj(supplier.cnpj), supplier.email, supplier.telefone, supplier.nome_responsavel, ...categoryNames].some((value) => String(value ?? '').toLocaleLowerCase().includes(term));
       return matchesCategory && matchesSearch;
     });
   }, [suppliers, search, category]);

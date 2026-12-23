@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
+import { cleanCnpj, cleanCpf, formatCnpj, formatCpf, isValidCnpj, isValidCpf } from '@/lib/documents';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/context/ToastContext';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -15,14 +16,6 @@ type ClientData = Record<string, any>;
 type FieldErrors = Record<string, string>;
 
 const onlyDigits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
-const formatCpf = (value: string) => {
-  const digits = onlyDigits(value, 11);
-  return `${digits.slice(0, 3)}${digits.length > 3 ? `.${digits.slice(3, 6)}` : ''}${digits.length > 6 ? `.${digits.slice(6, 9)}` : ''}${digits.length > 9 ? `-${digits.slice(9, 11)}` : ''}`;
-};
-const formatCnpj = (value: string) => {
-  const digits = onlyDigits(value, 14);
-  return `${digits.slice(0, 2)}${digits.length > 2 ? `.${digits.slice(2, 5)}` : ''}${digits.length > 5 ? `.${digits.slice(5, 8)}` : ''}${digits.length > 8 ? `/${digits.slice(8, 12)}` : ''}${digits.length > 12 ? `-${digits.slice(12, 14)}` : ''}`;
-};
 const formatPhone = (value: string) => {
   const digits = onlyDigits(value, 11);
   if (digits.length < 2) return digits;
@@ -40,31 +33,10 @@ const formatRg = (value: string) => {
   return `${cleaned.slice(0, 2)}.${cleaned.slice(2, 5)}.${cleaned.slice(5, -1)}-${cleaned.slice(-1)}`;
 };
 
-function hasValidCpf(value: string) {
-  const cpf = onlyDigits(value, 11);
-  if (cpf.length !== 11 || /^(\d)\1+$/.test(cpf)) return false;
-  const digit = (length: number) => {
-    const sum = cpf.slice(0, length).split('').reduce((total, number, index) => total + Number(number) * (length + 1 - index), 0);
-    const remainder = (sum * 10) % 11;
-    return remainder === 10 ? 0 : remainder;
-  };
-  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
-}
-
-function hasValidCnpj(value: string) {
-  const cnpj = onlyDigits(value, 14);
-  if (cnpj.length !== 14 || /^(\d)\1+$/.test(cnpj)) return false;
-  const check = (base: string, weights: number[]) => {
-    const remainder = base.split('').reduce((sum, number, index) => sum + Number(number) * weights[index], 0) % 11;
-    return remainder < 2 ? 0 : 11 - remainder;
-  };
-  return check(cnpj.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(cnpj[12])
-    && check(cnpj.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]) === Number(cnpj[13]);
-}
-
-function validateClient(form: ClientData): FieldErrors {
+function validateClient(form: ClientData, original: ClientData): FieldErrors {
   const errors: FieldErrors = {};
   const value = (path: string) => path.split('.').reduce((current, key) => current?.[key], form)?.toString().trim() ?? '';
+  const unchanged = (path: string) => Boolean(value(path)) && form.tipo === original.tipo && value(path) === path.split('.').reduce((current, key) => current?.[key], original)?.toString().trim();
   const cpf = form.tipo === 'pf' ? 'pf.cpf' : 'pj.cpf_responsavel';
   if (!value('nome')) errors.nome = 'Informe o nome do cliente.';
   else if (value('nome').length > 255) errors.nome = 'Use até 255 caracteres.';
@@ -74,7 +46,7 @@ function validateClient(form: ClientData): FieldErrors {
   if (value('telefone') && ![10, 11].includes(phone.length)) errors.telefone = 'Informe DDD e telefone com 10 ou 11 dígitos.';
   if (form.tipo === 'pf') {
     if (!value('pf.cpf')) errors['pf.cpf'] = 'O CPF é obrigatório.';
-    else if (!hasValidCpf(value('pf.cpf'))) errors['pf.cpf'] = 'Informe um CPF válido.';
+    else if (!unchanged('pf.cpf') && !isValidCpf(value('pf.cpf'))) errors['pf.cpf'] = 'Informe um CPF válido.';
     const rg = value('pf.rg').replace(/[^0-9x]/gi, '').toUpperCase();
     if (!rg) errors['pf.rg'] = 'O RG é obrigatório.';
     else if (!/^\d{4,13}[0-9X]$/.test(rg)) errors['pf.rg'] = 'Use de 5 a 14 caracteres numéricos; X pode ser o último.';
@@ -85,11 +57,11 @@ function validateClient(form: ClientData): FieldErrors {
     else if (birthDate >= todayString) errors['pf.data_nascimento'] = 'A data deve ser anterior a hoje.';
   } else {
     if (!value('pj.cnpj')) errors['pj.cnpj'] = 'O CNPJ é obrigatório.';
-    else if (!hasValidCnpj(value('pj.cnpj'))) errors['pj.cnpj'] = 'Informe um CNPJ válido.';
+    else if (!unchanged('pj.cnpj') && !isValidCnpj(value('pj.cnpj'))) errors['pj.cnpj'] = 'Informe um CNPJ válido.';
     if (!value('pj.razao_social')) errors['pj.razao_social'] = 'A razão social é obrigatória.';
     if (!value('pj.nome_responsavel')) errors['pj.nome_responsavel'] = 'Informe o responsável pela empresa.';
     if (!value(cpf)) errors[cpf] = 'O CPF do responsável é obrigatório.';
-    else if (!hasValidCpf(value(cpf))) errors[cpf] = 'Informe um CPF válido.';
+    else if (!unchanged(cpf) && !isValidCpf(value(cpf))) errors[cpf] = 'Informe um CPF válido.';
   }
   const limits: Record<string, number> = {
     'pj.razao_social': 255, 'pj.nome_fantasia': 255, 'pj.nome_responsavel': 255,
@@ -206,10 +178,10 @@ export function ClientEditorPage({ clientId }: { clientId?: string }) {
   }, []);
 
   const validationErrors = useMemo(() => {
-    const errors = validateClient(form);
+    const errors = validateClient(form, originalForm);
     if (cepStatus === 'not-found') errors['endereco.cep'] = 'CEP não encontrado. Corrija ou remova o CEP.';
     return errors;
-  }, [cepStatus, form]);
+  }, [cepStatus, form, originalForm]);
   const visibleErrors = useMemo(() => Object.fromEntries(Object.entries(validationErrors).filter(([field]) => touched[field])), [touched, validationErrors]);
   const formChanged = JSON.stringify(form) !== JSON.stringify(originalForm);
   const avatarChanged = !!avatarFile || removeAvatar;
@@ -299,9 +271,9 @@ export function ClientEditorPage({ clientId }: { clientId?: string }) {
     setError('');
     try {
       const payload = clientPayload(form);
-      if (payload.pf?.cpf) payload.pf.cpf = onlyDigits(payload.pf.cpf, 11);
-      if (payload.pj?.cnpj) payload.pj.cnpj = onlyDigits(payload.pj.cnpj, 14);
-      if (payload.pj?.cpf_responsavel) payload.pj.cpf_responsavel = onlyDigits(payload.pj.cpf_responsavel, 11);
+      if (payload.pf?.cpf) payload.pf.cpf = cleanCpf(payload.pf.cpf);
+      if (payload.pj?.cnpj) payload.pj.cnpj = cleanCnpj(payload.pj.cnpj);
+      if (payload.pj?.cpf_responsavel) payload.pj.cpf_responsavel = cleanCpf(payload.pj.cpf_responsavel);
       if (payload.pf?.rg) payload.pf.rg = payload.pf.rg.replace(/[^0-9x]/gi, '').toUpperCase();
       if (payload.telefone) payload.telefone = onlyDigits(payload.telefone, 11);
       if (payload.endereco?.cep) payload.endereco.cep = onlyDigits(payload.endereco.cep, 8);
