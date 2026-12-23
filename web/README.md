@@ -13,7 +13,7 @@ Leia também o [README principal](../README.md), o [guia do backend](../backend/
 
 ```bash
 cd web
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
@@ -38,6 +38,8 @@ Acesse `http://localhost:3000`. Os outros comandos disponíveis em `package.json
 npm run build
 npm run start
 npm run typecheck
+npm run lint
+npm test
 ```
 
 ## Recursos

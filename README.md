@@ -9,7 +9,7 @@ Sistema de gestão para micro e pequenas empresas, com uma API Laravel compartil
 - **Mobile (`mobile/`)**: React Native 0.88, Expo 58 e TypeScript.
 - **Banco de dados**: MySQL. As aplicações web e mobile usam a mesma API e os mesmos registros.
 
-Cada aplicação tem seu próprio guia de configuração: [API/backend](backend/README.md), [web](web/README.md) e [mobile](mobile/README.md).
+Cada aplicação tem seu próprio guia de configuração: [API/backend](backend/README.md), [web](web/README.md) e [mobile](mobile/README.md). O procedimento de publicação, backup e restauração está em [docs/publicacao.md](docs/publicacao.md).
 
 ## Funcionalidades do sistema
 
@@ -118,7 +118,7 @@ Em outro terminal:
 
 ```bash
 cd web
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
@@ -143,7 +143,7 @@ Em outro terminal:
 
 ```bash
 cd mobile
-npm install
+npm ci
 cp .env.example .env
 ```
 

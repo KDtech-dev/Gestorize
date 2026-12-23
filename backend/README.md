@@ -77,6 +77,18 @@ As etiquetas próprias imprimem os 12 primeiros caracteres do UUID sem hífens e
 
 Em uma instalação existente, aplique a migração com `php artisan migrate` a partir de `backend/`. Ela cria a tabela complementar sem modificar UUIDs, estoque ou códigos internos já armazenados.
 
+## Testes
+
+```bash
+vendor/bin/phpunit
+```
+
+Por padrão os testes usam SQLite em memória. Para rodar em MySQL, informe um banco exclusivo de testes, porque a suíte apaga e recria as tabelas:
+
+```bash
+DB_CONNECTION=mysql DB_DATABASE=<banco_de_testes> vendor/bin/phpunit
+```
+
 ## Seeders
 
 `DatabaseSeeder` executa os seeders na ordem definida em `database/seeders/DatabaseSeeder.php`:
