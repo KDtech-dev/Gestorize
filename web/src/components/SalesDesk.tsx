@@ -8,7 +8,8 @@ import { Alert, Box, Button, ButtonBase, Collapse, Dialog, DialogActions, Dialog
 import { canSell, useAuth } from '@/context/AuthContext';
 import { ApiError, apiFetch, unwrapList } from '@/lib/api';
 import { money } from '@/lib/money';
-import { SalesCheckout, type DiscountMode, type SaleCustomer, type SaleQuote } from '@/components/sales/SalesCheckout';
+import { applyDiscount, type DiscountMode } from '@/lib/discount';
+import { SalesCheckout, type SaleCustomer, type SaleQuote } from '@/components/sales/SalesCheckout';
 import type { PaymentMethod } from '@/components/sales/types';
 import { useToast } from '@/context/ToastContext';
 import { formatQuantity, receiptLines, roundQuantity } from '@/lib/quantity';
@@ -36,6 +37,7 @@ export function SalesDesk() {
   const returnedSaleId = searchParams.get('retomar');
   const { can, user } = useAuth();
   const canDiscount = can('vendas.desconto');
+  const maxDiscountPercent = user?.desconto_maximo_percentual ?? 100;
   const { showToast } = useToast();
   const [receipt, setReceipt] = useState<Sale | null>(null);
   const [returnTarget, setReturnTarget] = useState<Sale | null>(null);
@@ -116,8 +118,8 @@ export function SalesDesk() {
   const rowPrice = (row: CartRow) => row.precoUnitario ?? Number(row.produto.preco_venda);
   const subtotal = cart.reduce((sum, row) => sum + rowPrice(row) * row.quantidade, 0);
   const rawDiscount = canDiscount ? Math.max(0, Number(discountInput) || 0) : 0;
-  const appliedPercentage = Math.min(rawDiscount, 100);
-  const appliedDiscount = Math.min(subtotal, discountMode === 'percent' ? subtotal * appliedPercentage / 100 : rawDiscount);
+  const appliedPercentage = Math.min(rawDiscount, maxDiscountPercent);
+  const appliedDiscount = applyDiscount(cart.map((row) => ({ price: rowPrice(row), quantity: row.quantidade })), discountMode, rawDiscount, maxDiscountPercent);
   const total = Math.max(0, subtotal - appliedDiscount);
   const discountDescription = discountMode === 'percent'
     ? `${appliedPercentage.toLocaleString('pt-BR')}% · ${money(appliedDiscount)}`
@@ -395,6 +397,7 @@ export function SalesDesk() {
           subtotal={subtotal}
           appliedDiscount={appliedDiscount}
           canDiscount={canDiscount}
+          maxDiscountPercent={maxDiscountPercent}
           total={total}
           discountMode={discountMode}
           discountInput={discountInput}

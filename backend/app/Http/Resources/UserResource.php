@@ -34,6 +34,7 @@ class UserResource extends JsonResource
                 ->pluck('name')
                 ->unique()
                 ->values(),
+            'desconto_maximo_percentual' => $this->descontoMaximoPercentual(),
             'funcionario' => $this->when($podeVerDadosPessoais, fn () => $this->whenLoaded(
                 'funcionario',
                 fn () => $this->funcionario ? [

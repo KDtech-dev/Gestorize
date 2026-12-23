@@ -16,6 +16,7 @@ export type WebUser = {
   avatar?: string | null;
   avatar_url?: string | null;
   permissions?: string[];
+  desconto_maximo_percentual?: number;
   must_change_password?: boolean;
 };
 

@@ -33,6 +33,7 @@ import * as Print from 'expo-print';
 import { randomUUID } from 'expo-crypto';
 import CampoQuantidade from '@components/CampoQuantidade';
 import { adicionarAoCarrinho, CarrinhoItem, definirQuantidade } from '@utils/carrinho';
+import { calcularDesconto } from '@utils/desconto';
 import { exibirQuantidade, linhasComprovante } from '@utils/quantidade';
 import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 
@@ -61,6 +62,7 @@ export default function NovaVenda() {
   const podeVerClientes = can(user, 'clientes.ver');
   const podeVerOrcamentos = can(user, 'orcamentos.ver');
   const podeDarDesconto = can(user, 'vendas.desconto');
+  const descontoMaximo = user?.desconto_maximo_percentual ?? 100;
   const [produtos, setProdutos] = useState<ProdutoType[]>([]);
   const [orcamentos, setOrcamentos] = useState<OrcamentoType[]>([]);
   const [carrinho, setCarrinho] = useState<CarrinhoItem[]>([]);
@@ -146,7 +148,12 @@ export default function NovaVenda() {
 
   const subtotal = carrinho.reduce((soma, item) => soma + Number(item.precoUnitario ?? item.produto.preco_venda ?? 0) * item.quantidade, 0);
   const descontoInformado = podeDarDesconto ? Math.max(0, lerDesconto(desconto, descontoPercentual)) : 0;
-  const descontoAplicado = Math.min(subtotal, descontoPercentual ? subtotal * Math.min(descontoInformado, 100) / 100 : descontoInformado);
+  const descontoAplicado = calcularDesconto(
+    carrinho.map((item) => ({ preco: Number(item.precoUnitario ?? item.produto.preco_venda ?? 0), quantidade: item.quantidade })),
+    descontoPercentual,
+    descontoInformado,
+    descontoMaximo,
+  );
   const total = subtotal - descontoAplicado;
   const logoOrganizacaoValor = user?.organization?.settings?.logo_url ?? user?.organization?.settings?.logo;
   const logoOrganizacao = typeof logoOrganizacaoValor === 'string' && /^(https?:\/\/|data:image\/)/i.test(logoOrganizacaoValor) ? logoOrganizacaoValor : null;
@@ -385,7 +392,7 @@ export default function NovaVenda() {
                 </View>
               </View>
               <TextInput value={desconto} onChangeText={(valor) => setDesconto(formatarDesconto(valor, descontoPercentual))} keyboardType="decimal-pad" placeholder={descontoPercentual ? 'Informe o percentual' : 'R$ 0,00'} placeholderTextColor={colors.muted} style={[styles.discountInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
-              <Text style={[styles.hint, { color: colors.muted }]}>Desconto aplicado: {moeda(descontoAplicado)}</Text>
+              <Text style={[styles.hint, { color: colors.muted }]}>Desconto aplicado: {moeda(descontoAplicado)}{descontoMaximo < 100 ? ` · Limite do seu perfil: ${descontoMaximo}%` : ''}</Text>
               </>
             )}
             <Text style={[styles.paymentLabel, { color: colors.text }]}>Forma de pagamento</Text>

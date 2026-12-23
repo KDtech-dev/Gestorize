@@ -19,6 +19,8 @@ class User extends Authenticatable
 {
     use Auditavel, HasApiTokens, HasRoles, HasFactory, Notifiable, HasUuids, BelongsToOrganization;
 
+    private const DESCONTO_MAXIMO_PADRAO = 10;
+
     protected $guard_name = 'api';
     protected $fillable = [
         'id',
@@ -86,5 +88,14 @@ class User extends Authenticatable
     public function isFuncionario(): bool
     {
         return $this->hasRole('funcionario');
+    }
+
+    public function descontoMaximoPercentual(): int
+    {
+        if (! $this->can('vendas.desconto')) {
+            return 0;
+        }
+
+        return $this->isAdmin() || $this->isGestor() ? 100 : self::DESCONTO_MAXIMO_PADRAO;
     }
 }

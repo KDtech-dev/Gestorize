@@ -186,6 +186,12 @@ class VendaService
             if ($desconto > $total) {
                 throw ValidationException::withMessages(['desconto' => ['O desconto não pode ser maior que o subtotal da venda.']]);
             }
+            $maximoPercentual = Auth::user()?->descontoMaximoPercentual() ?? 0;
+            $descontoMaximo = round($total * $maximoPercentual / 100, 2);
+            if ($desconto > $descontoMaximo) {
+                $valor = number_format($descontoMaximo, 2, ',', '.');
+                throw ValidationException::withMessages(['desconto' => ["Seu perfil permite desconto de até {$maximoPercentual}% (R$ {$valor} nesta venda)."]]);
+            }
 
             $venda->update([
                 'desconto' => $desconto,

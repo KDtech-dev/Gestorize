@@ -2,6 +2,7 @@
 
 import { Icon } from '@iconify/react';
 import { Autocomplete, Box, Button, InputAdornment, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import type { DiscountMode } from '@/lib/discount';
 import type { PaymentMethod } from './types';
 import { money } from './types';
 import { CustomerSearch } from './CustomerSearch';
@@ -16,7 +17,6 @@ export type SaleQuote = {
   status: string;
   itens: Array<{ id: string; produto_id: string; quantidade: number; preco_unitario: number | string; produto?: { id: string; nome: string; codigo_barras?: string; preco_venda: number | string; estoque: number } | null }>;
 };
-export type DiscountMode = 'percent' | 'amount';
 
 type Props = {
   canSelectCustomer: boolean;
@@ -32,6 +32,7 @@ type Props = {
   discountInput: string;
   discountDescription: string;
   canDiscount: boolean;
+  maxDiscountPercent: number;
   paymentMethod: PaymentMethod;
   busy: boolean;
   canCreateSale: boolean;
@@ -114,7 +115,7 @@ export function SalesCheckout(props: Props) {
         onChange={(event) => props.onDiscountChange(event.target.value)}
         placeholder="0"
         slotProps={{
-          htmlInput: { min: 0, max: props.discountMode === 'percent' ? 100 : undefined, step: '0.01', inputMode: 'decimal', 'aria-label': props.discountMode === 'percent' ? 'Desconto percentual' : 'Desconto em reais' },
+          htmlInput: { min: 0, max: props.discountMode === 'percent' ? props.maxDiscountPercent : undefined, step: '0.01', inputMode: 'decimal', 'aria-label': props.discountMode === 'percent' ? 'Desconto percentual' : 'Desconto em reais' },
           input: props.discountMode === 'amount'
             ? { startAdornment: <InputAdornment position="start">R$</InputAdornment> }
             : { endAdornment: <InputAdornment position="end">%</InputAdornment> },
@@ -123,6 +124,7 @@ export function SalesCheckout(props: Props) {
       />
       <Typography sx={{ mt: 0.75, color: 'var(--muted)', fontSize: 11 }}>
         {props.discountInput ? `Aplicando ${props.discountDescription}` : 'Nenhum desconto aplicado.'}
+        {props.maxDiscountPercent < 100 && ` Limite do seu perfil: ${props.maxDiscountPercent}%.`}
       </Typography>
     </Paper>}
 

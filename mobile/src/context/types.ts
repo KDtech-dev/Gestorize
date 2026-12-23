@@ -69,6 +69,7 @@ export type UserType = {
   } | null;
   role: string;
   permissions?: string[];
+  desconto_maximo_percentual?: number;
   avatar_url?: string | null;
   funcionario?: {
     telefone?: string | null;
