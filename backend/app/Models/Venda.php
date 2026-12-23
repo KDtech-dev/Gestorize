@@ -10,7 +10,7 @@ class Venda extends Model
 {
     use HasUuids, BelongsToOrganization;
 
-    protected $fillable = ['usuario_id', 'cliente_id', 'orcamento_id', 'cliente_nome', 'forma_pagamento', 'desconto', 'valor_total', 'vendido_em', 'status', 'estornada_em', 'estornada_por', 'estornada_autorizada_por', 'estornada_autorizada_nome'];
+    protected $fillable = ['usuario_id', 'idempotency_key', 'idempotency_hash', 'cliente_id', 'orcamento_id', 'cliente_nome', 'forma_pagamento', 'desconto', 'valor_total', 'vendido_em', 'status', 'estornada_em', 'estornada_por', 'estornada_autorizada_por', 'estornada_autorizada_nome'];
 
     protected function casts(): array
     {

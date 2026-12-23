@@ -31,7 +31,7 @@ class VendaController extends Controller
     {
         $venda = $this->service->criar($request->validated(), (string) $request->user()->id);
 
-        return ResponseService::success(new VendaResource($venda), 'Venda registrada e estoque atualizado.', 201);
+        return ResponseService::success(new VendaResource($venda), $venda->wasRecentlyCreated ? 'Venda registrada e estoque atualizado.' : 'Esta venda já estava registrada.', $venda->wasRecentlyCreated ? 201 : 200);
     }
 
     public function estornar(EstornarVendaRequest $request, string $id): JsonResponse

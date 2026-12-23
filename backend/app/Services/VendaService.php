@@ -2,15 +2,18 @@
 
 namespace App\Services;
 
+use App\Exceptions\DomainException;
 use App\Models\Produto;
 use App\Models\Venda;
 use App\Models\Cliente;
 use App\Models\Orcamento;
 use App\Models\Funcionario;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 class VendaService
 {
@@ -32,6 +35,54 @@ class VendaService
     }
 
     public function criar(array $dados, string $usuarioId): Venda
+    {
+        $chave = $dados['idempotency_key'] ?? null;
+        if (! $chave) {
+            return $this->registrar($dados, $usuarioId);
+        }
+
+        $hash = $this->assinatura($dados, $usuarioId);
+        $repetida = $this->vendaRepetida($chave, $hash);
+        if ($repetida) {
+            return $repetida;
+        }
+
+        try {
+            return $this->registrar([...$dados, 'idempotency_hash' => $hash], $usuarioId);
+        } catch (UniqueConstraintViolationException|ValidationException $erro) {
+            return $this->vendaRepetida($chave, $hash) ?? throw $erro;
+        }
+    }
+
+    private function vendaRepetida(string $chave, string $hash): ?Venda
+    {
+        $venda = Venda::with(['usuario', 'cliente', 'itens'])->where('idempotency_key', $chave)->first();
+
+        if ($venda && $venda->idempotency_hash !== $hash) {
+            throw new DomainException('Esta tentativa de venda já foi usada com outros dados. Confira o histórico e recomece a venda.', Response::HTTP_CONFLICT);
+        }
+
+        return $venda;
+    }
+
+    private function assinatura(array $dados, string $usuarioId): string
+    {
+        $itens = collect($dados['itens'])
+            ->mapWithKeys(fn ($item) => [$item['produto_id'] => number_format((float) $item['quantidade'], 3, '.', '')])
+            ->sortKeys()
+            ->all();
+
+        return hash('sha256', json_encode([
+            $usuarioId,
+            $itens,
+            $dados['cliente_id'] ?? null,
+            $dados['orcamento_id'] ?? null,
+            $dados['forma_pagamento'] ?? null,
+            number_format((float) ($dados['desconto'] ?? 0), 2, '.', ''),
+        ]));
+    }
+
+    private function registrar(array $dados, string $usuarioId): Venda
     {
         return DB::transaction(function () use ($dados, $usuarioId) {
             $orcamento = null;
@@ -79,6 +130,8 @@ class VendaService
 
             $venda = Venda::create([
                 'usuario_id' => $usuarioId,
+                'idempotency_key' => $dados['idempotency_key'] ?? null,
+                'idempotency_hash' => $dados['idempotency_hash'] ?? null,
                 'cliente_id' => $cliente?->id,
                 'orcamento_id' => $orcamento?->id,
                 'cliente_nome' => $cliente?->nome,

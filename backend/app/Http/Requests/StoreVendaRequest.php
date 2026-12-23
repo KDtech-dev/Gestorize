@@ -23,6 +23,7 @@ class StoreVendaRequest extends FormRequest
             'itens' => ['required', 'array', 'min:1'],
             'itens.*.produto_id' => ['required', 'uuid', 'distinct', new BelongsToCurrentOrganization('produtos')],
             'itens.*.quantidade' => ['required', ...$this->regrasDeQuantidade()],
+            'idempotency_key' => ['sometimes', 'nullable', 'uuid'],
             'cliente_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('clientes')],
             'orcamento_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('orcamentos')],
             'forma_pagamento' => ['nullable', 'in:pix,dinheiro,debito,credito'],
