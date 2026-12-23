@@ -6,6 +6,8 @@ use App\Enums\PermissionEnum;
 use App\Models\Funcionario;
 use Illuminate\Support\Arr;
 use App\Http\Requests\Concerns\ValidaEndereco;
+use App\Rules\Documento;
+use App\Rules\DocumentoUnico;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\BelongsToCurrentOrganization;
@@ -50,7 +52,7 @@ class UpdateFuncionarioRequest extends FormRequest
             'password' => ['sometimes', 'nullable', 'string', 'min:8', 'confirmed',],
             'telefone' => ['sometimes', 'nullable', 'string', 'max:20',],
             'data_nascimento' => ['sometimes', 'nullable', 'date', 'before:today',],
-            'cpf' => ['sometimes', 'required', 'string', 'size:11', Rule::unique('funcionarios', 'cpf')->where('organization_id', $this->user()?->organization_id)->ignore($funcionarioId, 'id'),],
+            'cpf' => ['sometimes', 'required', 'string', 'size:11', Documento::cpf($funcionario->cpf), new DocumentoUnico('funcionarios', 'cpf', $funcionarioId),],
             'endereco_id' => ['sometimes', 'nullable', 'uuid', new BelongsToCurrentOrganization('enderecos')],
             'role' => ['sometimes', 'nullable', 'string', Rule::in(['gestor', 'funcionario']),],
             'permissions' => ['sometimes', 'array',],
@@ -78,7 +80,6 @@ class UpdateFuncionarioRequest extends FormRequest
             'data_nascimento.before' => 'A data de nascimento deve ser anterior a hoje.',
 
             'cpf.size' => 'O CPF deve conter exatamente 11 caracteres.',
-            'cpf.unique' => 'Este CPF já está cadastrado.',
 
             'endereco_id.uuid' => 'O identificador do endereço deve ser um UUID válido.',
             'endereco_id.exists' => 'O endereço informado não foi encontrado.',

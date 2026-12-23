@@ -2,6 +2,8 @@
 
 return [
 
+    'suporte' => env('SUPORTE_EMAIL', 'kennedy@kdtech.dev'),
+
     /*
     |--------------------------------------------------------------------------
     | Default Mailer

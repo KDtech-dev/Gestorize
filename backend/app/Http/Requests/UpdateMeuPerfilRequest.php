@@ -3,6 +3,8 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\ValidaEndereco;
+use App\Rules\Documento;
+use App\Rules\DocumentoUnico;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,6 +20,10 @@ class UpdateMeuPerfilRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->normalizarEndereco();
+        $funcionario = $this->input('funcionario');
+        if (is_array($funcionario) && array_key_exists('cpf', $funcionario)) {
+            $this->merge(['funcionario' => [...$funcionario, 'cpf' => Documento::limpar($funcionario['cpf'])]]);
+        }
     }
 
     public function rules(): array
@@ -32,7 +38,7 @@ class UpdateMeuPerfilRequest extends FormRequest
             'password' => ['sometimes', 'nullable', 'string', 'min:8'],
             'funcionario' => ['sometimes', 'array'],
             'funcionario.telefone' => ['nullable', 'string', 'max:20'],
-            'funcionario.cpf' => ['sometimes', 'required', 'string', 'max:14', Rule::unique('funcionarios', 'cpf')->ignore($userId, 'id')],
+            'funcionario.cpf' => ['sometimes', 'required', 'string', 'size:11', Documento::cpf($this->user()->funcionario?->cpf), new DocumentoUnico('funcionarios', 'cpf', $userId)],
             'funcionario.data_nascimento' => ['nullable', 'date', 'before_or_equal:today'],
         ];
     }
