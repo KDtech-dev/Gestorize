@@ -29,7 +29,7 @@ export function useListaPaginada<T extends { id: string }>(
   const carregar = useCallback(async (proxima: number) => {
     const atual = ++pedido.current;
     ocupado.current = true;
-    setCarregando(true);
+    setCarregando(proxima === 1);
     try {
       const resposta = await buscar(montarParametros(JSON.parse(chave), proxima, POR_PAGINA));
       if (atual !== pedido.current) return;
