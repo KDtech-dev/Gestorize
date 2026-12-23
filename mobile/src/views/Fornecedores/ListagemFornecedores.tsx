@@ -72,10 +72,6 @@ const Fornecedores = () => {
         }, [carregarFornecedores]),
     );
 
-    /**
-     * Extrai os ramos de atividade cadastrados,
-     * removendo valores vazios e duplicados.
-     */
     const ramosAtividade = useMemo(() => {
         const contagem = fornecedores.reduce<Record<string, number>>(
             (acc, fornecedor) => {

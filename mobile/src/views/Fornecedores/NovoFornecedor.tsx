@@ -474,7 +474,6 @@ export default function NovoFornecedor() {
                 enableAutomaticScroll
                 extraScrollHeight={50}
             >
-                {/* Avatar */}
                 <View style={styles.avatarContainer}>
                     <Avatar
                         nome={nomeFornecedor || "Fornecedor"}
@@ -497,7 +496,6 @@ export default function NovoFornecedor() {
                     </Text>
                 </View>
 
-                {/* Dados principais */}
                 <View style={styles.section}>
                     <Text
                         style={[
@@ -637,7 +635,6 @@ export default function NovoFornecedor() {
                     />
                 </View>
 
-                {/* Responsável e pagamento */}
                 <View style={styles.section}>
                     <Text
                         style={[
@@ -705,7 +702,6 @@ export default function NovoFornecedor() {
                     />
                 </View>
 
-                {/* Endereço */}
                 <View style={styles.section}>
                     <Text
                         style={[
@@ -892,7 +888,6 @@ export default function NovoFornecedor() {
                     />
                 </View>
 
-                {/* Ações */}
                 <View style={styles.actionsContainer}>
                     {formCanEdit && <Button
                         title={

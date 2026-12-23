@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
   cartRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
   productCopy: { flex: 1, gap: 3 },
   productName: { fontSize: 15, fontWeight: '700' },
-  
+
   price: { fontWeight: '900', fontSize: 16 },
   totalLabel: { fontSize: 15, fontWeight: '800' },
   discountHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 8 },

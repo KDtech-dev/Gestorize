@@ -8,7 +8,6 @@ type AnimatedListHeaderProps = {
   marginTop?: number;
 };
 
-/** Cabeçalho flutuante para busca e filtros de listas com rolagem. */
 const AnimatedListHeader = ({
   scrollY,
   children,
