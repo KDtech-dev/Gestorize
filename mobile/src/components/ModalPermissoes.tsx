@@ -146,6 +146,8 @@ export default function ModalPermissoes({
             <Pressable
                 style={styles.overlay}
                 onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Fechar"
             >
                 <Pressable
                     style={styles.modal}

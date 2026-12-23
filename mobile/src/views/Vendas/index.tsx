@@ -1,3 +1,4 @@
+import { formatarMoeda as moeda } from '@utils/moeda';
 import { formatarQuantidade } from '@utils/quantidade';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
@@ -17,7 +18,6 @@ import Toast from 'react-native-toast-message';
 import * as Print from 'expo-print';
 import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 
-const moeda = (valor: number | string | null | undefined) => Number(valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pagamentos: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito' };
 
 const SEM_FILTROS = {};

@@ -68,6 +68,8 @@ const Cliente = ({
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir ${nome}`}
       >
         <View
           style={[

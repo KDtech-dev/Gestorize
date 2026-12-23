@@ -78,7 +78,7 @@ export default function InputLogin({
       />
 
       {secureTextEntry && (
-        <TouchableOpacity onPress={() => setIsSecure(!isSecure)}>
+        <TouchableOpacity onPress={() => setIsSecure(!isSecure)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Mostrar senha' : 'Ocultar senha'}>
           <Ionicons
             name={isSecure ? 'eye-off-outline' : 'eye-outline'}
             size={24}

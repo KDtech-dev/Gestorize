@@ -1,3 +1,4 @@
+import { formatarMoeda as moeda } from '@utils/moeda';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Image,
@@ -35,7 +36,6 @@ import { adicionarAoCarrinho, CarrinhoItem, definirQuantidade } from '@utils/car
 import { formatarQuantidade, linhasComprovante } from '@utils/quantidade';
 import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 
-const moeda = (valor: number | string | null | undefined) => Number(valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const lerDesconto = (valor: string, percentual: boolean) => percentual
   ? Number(valor.replace(',', '.')) || 0
   : (Number(valor.replace(/\D/g, '')) || 0) / 100;

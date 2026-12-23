@@ -102,6 +102,8 @@ const InputCard = ({
         {isPassword && !onlyView && (
           <TouchableOpacity
             onPress={() => setSecureText(!secureText)}
+            accessibilityRole="button"
+            accessibilityLabel={secureText ? 'Mostrar senha' : 'Ocultar senha'}
             style={styles.iconWrapper}
           >
             <Ionicons

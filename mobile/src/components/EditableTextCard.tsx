@@ -145,6 +145,8 @@ const EditableTextCard = ({
         {isPassword && (
           <TouchableOpacity
             onPress={toggleSecureText}
+            accessibilityRole="button"
+            accessibilityLabel={secureText ? 'Mostrar senha' : 'Ocultar senha'}
             style={styles.iconWrapper}
             disabled={!fieldEditable}
             activeOpacity={0.7}
