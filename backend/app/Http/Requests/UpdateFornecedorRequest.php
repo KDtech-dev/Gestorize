@@ -15,9 +15,8 @@ class UpdateFornecedorRequest extends FormRequest
 
     public function rules(): array
     {
-        $fornecedor = $this->route('fornecedor');
 
-        $fornecedorId = is_object($fornecedor) ? $fornecedor->id : $fornecedor;
+        $fornecedorId = $this->route('id');
 
         return [
             'nome' => ['sometimes', 'required', 'string', 'max:255',],
