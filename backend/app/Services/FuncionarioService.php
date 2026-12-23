@@ -7,6 +7,7 @@ use App\Models\Funcionario;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -70,6 +71,9 @@ class FuncionarioService
             $user->fill(Arr::only($dados, self::CAMPOS_USER));
             if (filled($dados['password'] ?? null)) {
                 $user->password = $dados['password'];
+                if (! $user->is(Auth::user())) {
+                    $user->must_change_password = true;
+                }
             }
             $user->save();
 

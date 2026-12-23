@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\Funcionario;
 use App\Models\Endereco;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -111,7 +112,10 @@ class UserService
             }
 
             if (isset($dados['password'])) {
-                $user->update(['password' => Hash::make($dados['password'])]);
+                $user->update([
+                    'password' => Hash::make($dados['password']),
+                    'must_change_password' => $user->must_change_password || ! $user->is(Auth::user()),
+                ]);
             }
 
             if (isset($dados['role'])) {

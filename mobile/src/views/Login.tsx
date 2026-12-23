@@ -125,7 +125,7 @@ const Login = ({ navigation }: Props) => {
             },
           ]}
         >
-          <LoginCard onLoginSuccess={handleLoginAnimation} />
+          <LoginCard onLoginSuccess={handleLoginAnimation} onForgotPassword={() => navigation.navigate('RecuperarSenha')} />
         </Animated.View>
       </KeyboardAvoidingView>
     </TouchableWithoutFeedback>

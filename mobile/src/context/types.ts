@@ -279,8 +279,7 @@ export type RootStackParamList = {
   Ajuda: undefined;
   Login: undefined;
   TrocarSenhaPrimeiroAcesso: undefined;
-  ResetPassword: undefined;
-  ForgoutPassword: undefined;
+  RecuperarSenha: undefined;
   Homepage: undefined;
   Orcamentos: undefined;
   NovoOrcamento: { modo: "criar" | "editar"; orcamentoId?: string } | undefined;
