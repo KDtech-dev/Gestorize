@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { apiFetch, unwrap } from '@/lib/api';
+import { isPublicPath } from '@/lib/publicPaths';
 
 export type WebUser = {
   id: string;
@@ -56,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const forceLogout = () => {
       setUser(null);
-      if (window.location.pathname !== '/login') router.replace('/login');
+      if (!isPublicPath(window.location.pathname)) router.replace('/login');
     };
     window.addEventListener('gestorize:unauthorized', forceLogout);
     return () => window.removeEventListener('gestorize:unauthorized', forceLogout);
@@ -64,9 +65,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
-    if (!user && pathname !== '/login' && pathname !== '/recuperar-senha') router.replace('/login');
+    if (!user && !isPublicPath(pathname)) router.replace('/login');
     if (user?.must_change_password && pathname !== '/primeiro-acesso') router.replace('/primeiro-acesso');
-    if (user && !user.must_change_password && (pathname === '/login' || pathname === '/primeiro-acesso' || pathname === '/recuperar-senha')) router.replace('/');
+    if (user && !user.must_change_password && (isPublicPath(pathname) || pathname === '/primeiro-acesso')) router.replace('/');
   }, [loading, pathname, router, user]);
 
   const signIn = async (email: string, password: string, remember: boolean) => {
