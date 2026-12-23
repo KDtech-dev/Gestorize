@@ -1,3 +1,4 @@
+import { newUuid } from '@/lib/uuid';
 import { apiFetch, unwrap } from '@/lib/api';
 
 export type LabelOperationType = 'pendentes' | 'todos' | 'selecionados' | 'reimpressao';
@@ -57,16 +58,11 @@ export const unwrapList = <T,>(payload: unknown): T[] => {
 export const getLabelProducts = () => apiFetch<unknown>('/etiquetas/produtos').then(unwrapList<LabelProduct>);
 export const getLabelHistory = () => apiFetch<unknown>('/etiquetas/historico').then(unwrapList<LabelOperation>);
 
-const idempotencyKey = () => globalThis.crypto?.randomUUID?.()
-  ?? 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const random = Math.floor(Math.random() * 16);
-    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
 
 export async function createLabelOperation(tipo: LabelOperationType, itens: Array<{ produto_id: string; quantidade: number }> = []) {
   const payload = await apiFetch<unknown>('/etiquetas/operacoes', {
     method: 'POST',
-    body: JSON.stringify({ tipo, itens, idempotency_key: idempotencyKey() }),
+    body: JSON.stringify({ tipo, itens, idempotency_key: newUuid() }),
   });
   return unwrap<LabelOperation>(payload as never);
 }

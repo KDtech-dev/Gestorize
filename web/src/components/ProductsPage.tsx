@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { apiFetch } from '@/lib/api';
+import { formatQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/UserAvatar';
 import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPagination, EntitySummaryCard } from '@/components/entities/EntityPageParts';
@@ -39,7 +40,7 @@ function ProductCard({ product, selected, canEdit, onSelect, onEdit, onDelete }:
     </div>
     <div className="product-card-highlights">
       <div><span>Preço de venda</span><strong>{money(product.preco_venda)}</strong></div>
-      <div><span>Disponível</span><strong>{Number.isFinite(stock) ? `${stock}${unit}` : '—'}</strong></div>
+      <div><span>Disponível</span><strong>{Number.isFinite(stock) ? `${formatQuantity(stock)}${unit}` : '—'}</strong></div>
     </div>
     {product.validade && <div className="product-expiry"><Icon icon="mdi:calendar-clock-outline" width={18} height={18} /><span>Validade</span><strong>{new Date(`${product.validade}T00:00:00`).toLocaleDateString('pt-BR')}</strong></div>}
     <div className="client-card-contact product-card-relations">
@@ -55,8 +56,8 @@ function ProductCard({ product, selected, canEdit, onSelect, onEdit, onDelete }:
       </div>
     </footer>
     {selected && <div className="client-card-details product-card-details">
-      <p><span>Preço de custo</span><strong>{money(product.preco_custo)}</strong></p>
-      <p><span>Margem</span><strong>{Number(product.porcentagem_lucro ?? 0)}%</strong></p>
+      {product.preco_custo !== undefined && <p><span>Preço de custo</span><strong>{money(product.preco_custo)}</strong></p>}
+      {product.porcentagem_lucro !== undefined && <p><span>Margem</span><strong>{Number(product.porcentagem_lucro)}%</strong></p>}
       <p><span>Unidade</span><strong>{product.unidade_medida_titulo ? `${product.unidade_medida_titulo}${unit}` : '—'}</strong></p>
     </div>}
   </article>;

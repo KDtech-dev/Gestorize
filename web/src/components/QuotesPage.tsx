@@ -5,6 +5,7 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { apiFetch } from '@/lib/api';
+import { formatQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
 import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPagination, EntitySummaryCard } from '@/components/entities/EntityPageParts';
 
@@ -70,7 +71,7 @@ function QuoteCard({ quote, selected, canEdit, canDelete, canApprove, onSelect, 
       <p><span>Criado em</span><strong>{date(quote.data_orcamento ?? quote.created_at)}</strong></p>
       {quote.aprovador_nome && <p><span>Aprovado por</span><strong>{String(quote.aprovador_nome)}</strong></p>}
       {quote.aprovado_em && <p><span>Data de aprovação</span><strong>{date(quote.aprovado_em)}</strong></p>}
-      {items.length > 0 && <div className="quote-items-list"><span>Produtos do orçamento</span>{items.map((item, index) => <div key={String(item.id ?? index)}><strong>{String(item.produto?.nome ?? item.produto_nome ?? 'Produto')} × {Number(item.quantidade ?? 1)}</strong><span>{currency(item.subtotal ?? item.preco_unitario)}</span></div>)}</div>}
+      {items.length > 0 && <div className="quote-items-list"><span>Produtos do orçamento</span>{items.map((item, index) => <div key={String(item.id ?? index)}><strong>{String(item.produto?.nome ?? item.produto_nome ?? 'Produto')} × {formatQuantity(item.quantidade ?? 1)}</strong><span>{currency(item.subtotal ?? item.preco_unitario)}</span></div>)}</div>}
     </div>}
   </article>;
 }

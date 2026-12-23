@@ -21,7 +21,7 @@ export type ProductForm = {
   unidade_medida_id: string;
   codigos_barras: string;
 };
-export type ProductOption = { id: string; nome?: string; titulo?: string; sigla?: string };
+export type ProductOption = { id: string; nome?: string; titulo?: string; sigla?: string; permite_fracao?: boolean };
 
 type Props = {
   form: ProductForm;
@@ -35,6 +35,7 @@ type Props = {
   categoryName: string;
   categoryEditorOpen: boolean;
   creatingCategory: boolean;
+  onAdjustStock?: () => void;
   onBlur: (name: string) => void;
   onChange: (name: keyof ProductForm, value: string) => void;
   onImagesChange: (images: ProductImage[]) => void;
@@ -72,7 +73,7 @@ function Section({ number, title, description, icon, children, className = '' }:
   </section>;
 }
 
-export function ProductEditorFields({ form, images, categories, suppliers, units, errors, validadeObrigatoria, canCreateCategory, categoryName, categoryEditorOpen, creatingCategory, onChange, onBlur, onImagesChange, onGalleryError, onCategoryNameChange, onToggleCategoryEditor, onCreateCategory }: Props) {
+export function ProductEditorFields({ form, images, categories, suppliers, units, errors, validadeObrigatoria, canCreateCategory, categoryName, categoryEditorOpen, creatingCategory, onAdjustStock, onChange, onBlur, onImagesChange, onGalleryError, onCategoryNameChange, onToggleCategoryEditor, onCreateCategory }: Props) {
   return <div className={styles.sections}>
     <div className={styles.gallerySlot}><ProductGallery name={form.nome} images={images} onChange={onImagesChange} onError={onGalleryError} /></div>
 
@@ -125,7 +126,8 @@ export function ProductEditorFields({ form, images, categories, suppliers, units
         <Field label="Preço de custo (R$)" name="preco_custo" value={form.preco_custo} onChange={onChange} onBlur={onBlur} type="number" min="0" step="0.01" required error={errors.preco_custo} placeholder="Ex.: 125,00" />
         <Field label="Margem de lucro (%)" name="porcentagem_lucro" value={form.porcentagem_lucro} onChange={onChange} onBlur={onBlur} type="number" min="0" step="0.01" required error={errors.porcentagem_lucro} placeholder="Ex.: 30" />
         <Field label="Preço de venda (R$)" name="preco_venda" value={form.preco_venda} onChange={onChange} onBlur={onBlur} type="number" min="0" step="0.01" required readOnly error={errors.preco_venda} placeholder="Calculado automaticamente" hint="Calculado pelo custo e pela margem de lucro." />
-        <Field label="Quantidade em estoque" name="estoque" value={form.estoque} onChange={onChange} onBlur={onBlur} type="number" min="0" step="0.001" required error={errors.estoque} placeholder="Ex.: 10" />
+        <Field label="Quantidade em estoque" name="estoque" value={form.estoque} onChange={onChange} onBlur={onBlur} type="number" min="0" step="0.001" required readOnly={!!onAdjustStock} error={errors.estoque} placeholder="Ex.: 10" hint={onAdjustStock ? 'Muda por venda, estorno ou ajuste.' : undefined} />
+        {onAdjustStock && <button type="button" className={styles.stockButton} onClick={onAdjustStock}><Icon icon="mdi:swap-vertical" width={20} height={20} />Ajustar estoque</button>}
       </div>
     </Section>
 

@@ -5,12 +5,14 @@ import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { apiFetch } from '@/lib/api';
+import { isValidQuantity } from '@/lib/quantity';
 import { useToast } from '@/context/ToastContext';
 import { useAuth } from '@/context/AuthContext';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { cancelLabelOperation, createLabelOperation, labelsPrintHtml, type LabelOperation } from '@/lib/labels';
 import { ProductEditorFields, type ProductForm, type ProductOption } from './ProductEditorFields';
 import { type ProductImage } from './ProductGallery';
+import { StockAdjustmentDialog } from './StockAdjustmentDialog';
 import styles from '../clients/ClientEditorPage.module.css';
 import pageStyles from './ProductEditorPage.module.css';
 
@@ -54,7 +56,7 @@ function normalizeImages(product: ProductData): ProductImage[] {
 
 function unwrapOptions(payload: unknown): ProductOption[] {
   const data = unwrapData(payload);
-  return Array.isArray(data) ? data.map((item) => ({ id: String(item.id), nome: item.nome ?? item.titulo, sigla: item.sigla })) : [];
+  return Array.isArray(data) ? data.map((item) => ({ id: String(item.id), nome: item.nome ?? item.titulo, sigla: item.sigla, permite_fracao: Boolean(item.permite_fracao) })) : [];
 }
 
 function parseNumber(value: string) {
@@ -96,8 +98,9 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [loadedProduct, setLoadedProduct] = useState<ProductData | null>(null);
   const [printingLabel, setPrintingLabel] = useState(false);
+  const [stockDialogOpen, setStockDialogOpen] = useState(false);
   const imagesRef = useRef(images);
-  imagesRef.current = images;
+  useEffect(() => { imagesRef.current = images; }, [images]);
 
   useEffect(() => () => {
     imagesRef.current.forEach((image) => { if (image.file) URL.revokeObjectURL(image.url); });
@@ -140,6 +143,8 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
 
   const selectedCategory = categories.find((category) => category.id === form.categoria_id)?.nome?.normalize('NFC').toLocaleLowerCase('pt-BR') ?? '';
   const requiresExpiry = ['insumos', 'produtos médicos/hospitalares'].includes(selectedCategory);
+  const selectedUnit = units.find((unit) => unit.id === form.unidade_medida_id);
+  const allowsFraction = Boolean(selectedUnit?.permite_fracao);
   const validationErrors = useMemo(() => {
     const errors: Record<string, string> = {};
     if (!form.nome.trim()) errors.nome = 'Informe o nome do produto.';
@@ -150,13 +155,14 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
       if (!Number.isFinite(value)) errors[key] = `Informe ${label.toLocaleLowerCase('pt-BR')}.`;
       else if (value < 0) errors[key] = `${label} não pode ser negativo.`;
     }
+    if (!isEdit && !errors.estoque && selectedUnit && parseNumber(form.estoque) > 0 && !isValidQuantity(form.estoque, allowsFraction)) errors.estoque = allowsFraction ? 'Use até 3 casas decimais.' : `${selectedUnit.nome} só aceita quantidade inteira.`;
     if (!form.data_entrada) errors.data_entrada = 'Informe a data de entrada.';
     if (!form.unidade_medida_id) errors.unidade_medida_id = 'Selecione a unidade de medida.';
     if (requiresExpiry && !form.validade) errors.validade = 'A validade é obrigatória para esta categoria.';
     if (form.validade && form.data_entrada && form.validade < form.data_entrada) errors.validade = 'A validade não pode ser anterior à data de entrada.';
-    if (form.validade && form.validade < todayLocal()) errors.validade = 'Não é possível cadastrar um produto vencido.';
+    if (form.validade && form.validade !== originalForm.validade && form.validade < todayLocal()) errors.validade = isEdit ? 'A nova validade não pode estar vencida.' : 'Não é possível cadastrar um produto vencido.';
     return errors;
-  }, [form, requiresExpiry]);
+  }, [form, originalForm.validade, requiresExpiry, isEdit, selectedUnit, allowsFraction]);
 
   const imagesChanged = JSON.stringify(images.map(({ id, principal }) => ({ id, principal }))) !== JSON.stringify(originalImages.map(({ id, principal }) => ({ id, principal })));
   const formChanged = JSON.stringify(form) !== JSON.stringify(originalForm);
@@ -184,7 +190,7 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
     } catch (reason) {
       printWindow.close();
       if (operation) {
-        try { await cancelLabelOperation(operation.id); } catch { /* a operação poderá ser resolvida na central */ }
+        try { await cancelLabelOperation(operation.id); } catch { setPrintingLabel(false); }
       }
       showToast(reason instanceof Error ? reason.message : 'Não foi possível imprimir a etiqueta.', 'error');
     } finally {
@@ -207,6 +213,11 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
   function changeImages(nextImages: ProductImage[]) {
     setGalleryError('');
     setImages(nextImages);
+  }
+
+  function updateStock(stock: number) {
+    setForm((current) => ({ ...current, estoque: String(stock) }));
+    setOriginalForm((current) => ({ ...current, estoque: String(stock) }));
   }
 
   function blur(name: string) { setTouched((current) => ({ ...current, [name]: true })); }
@@ -267,7 +278,7 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
         preco_custo: parseNumber(form.preco_custo),
         porcentagem_lucro: parseNumber(form.porcentagem_lucro),
         preco_venda: parseNumber(form.preco_venda),
-        estoque: parseNumber(form.estoque),
+        ...(isEdit ? {} : { estoque: parseNumber(form.estoque) }),
         data_entrada: form.data_entrada,
         validade: form.validade || null,
         categoria_id: form.categoria_id || null,
@@ -299,7 +310,7 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
         <div className={styles.titleCopy}>
           <span className={styles.eyebrow}><Icon icon="mdi:package-variant-closed" width={18} height={18} />CATÁLOGO · INVENTÁRIO</span>
           <h1>{isEdit ? 'Editar produto' : 'Novo produto'}</h1>
-          <p>{isEdit ? 'Atualize os dados, estoque e fotos deste produto.' : 'Cadastre um produto, organize seus dados e adicione fotos ao catálogo.'}</p>
+          <p>{isEdit ? 'Atualize os dados e fotos deste produto. O estoque muda por venda, estorno ou ajuste.' : 'Cadastre um produto, organize seus dados e adicione fotos ao catálogo.'}</p>
         </div>
         <div className={pageStyles.titleButtons}>
           {isEdit && loadedProduct?.codigo_barras && <button type="button" className={pageStyles.printButton} onClick={() => void printProductLabel()} disabled={loading || saving || printingLabel || isDirty}><Icon icon={printingLabel ? 'mdi:loading' : 'mdi:printer-outline'} width={20} height={20} />{printingLabel ? 'Preparando…' : 'Imprimir etiqueta'}</button>}
@@ -309,10 +320,11 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
     </header>
 
     {loading ? <div className={styles.loading}><span className="spinner" />Carregando dados do produto…</div> : <form id="product-editor-form" className={`${styles.form} ${pageStyles.form}`} onSubmit={submit}>
-      <ProductEditorFields form={form} images={images} categories={categories} suppliers={suppliers} units={units} errors={visibleErrors} validadeObrigatoria={requiresExpiry} canCreateCategory={can('produtos.criar')} categoryName={categoryName} categoryEditorOpen={categoryEditorOpen} creatingCategory={creatingCategory} onChange={change} onBlur={blur} onImagesChange={changeImages} onGalleryError={setGalleryError} onCategoryNameChange={setCategoryName} onToggleCategoryEditor={() => setCategoryEditorOpen((open) => !open)} onCreateCategory={() => void createCategory()} />
+      <ProductEditorFields form={form} images={images} categories={categories} suppliers={suppliers} units={units} errors={visibleErrors} validadeObrigatoria={requiresExpiry} onAdjustStock={isEdit ? () => setStockDialogOpen(true) : undefined} canCreateCategory={can('produtos.criar')} categoryName={categoryName} categoryEditorOpen={categoryEditorOpen} creatingCategory={creatingCategory} onChange={change} onBlur={blur} onImagesChange={changeImages} onGalleryError={setGalleryError} onCategoryNameChange={setCategoryName} onToggleCategoryEditor={() => setCategoryEditorOpen((open) => !open)} onCreateCategory={() => void createCategory()} />
       {(galleryError || (submitted && Object.keys(validationErrors).length > 0)) && <div className={styles.error} role="alert"><Icon icon="mdi:alert-circle-outline" width={20} height={20} />{galleryError || 'Revise os campos destacados antes de salvar.'}</div>}
       <footer className={styles.actions}><span>{isEdit ? (isDirty ? 'Há alterações prontas para salvar.' : 'Altere um dado ou uma foto para habilitar o salvamento.') : 'Preencha os campos obrigatórios e válidos para salvar.'}</span></footer>
     </form>}
+    {productId && <StockAdjustmentDialog productId={productId} stock={Number(form.estoque || 0)} unit={selectedUnit?.sigla ?? ''} allowsFraction={allowsFraction} open={stockDialogOpen} onClose={() => setStockDialogOpen(false)} onAdjusted={updateStock} />}
     {dialog}
   </main>;
 }

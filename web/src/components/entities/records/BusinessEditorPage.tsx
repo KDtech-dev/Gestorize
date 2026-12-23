@@ -6,6 +6,7 @@ import { Icon } from '@iconify/react';
 import { MenuItem, TextField } from '@mui/material';
 import { UserAvatar } from '@/components/UserAvatar';
 import { apiFetch } from '@/lib/api';
+import { isValidQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -19,7 +20,7 @@ import styles from './BusinessEditorPage.module.css';
 
 type Row = Record<string, any>;
 type Module = 'fornecedores' | 'funcionarios' | 'orcamentos';
-type Option = { id: string; nome?: string; titulo?: string; sigla?: string; preco_venda?: number };
+type Option = { id: string; nome?: string; titulo?: string; sigla?: string; preco_venda?: number; unidade_medida_permite_fracao?: boolean };
 type Props = { module: Module; recordId?: string };
 const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
 function displayValue(name: string, value: unknown) {
@@ -126,8 +127,9 @@ export function BusinessEditorPage({ module, recordId }: Props) {
   }, [module, recordId, endpoint, canEditAccess]);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(original) || !!image || removeImage;
+  const allowsFraction = (productId: unknown) => Boolean((options.products ?? []).find((product) => String(product.id) === String(productId))?.unidade_medida_permite_fracao);
   const quoteItemsValid = (form.itens ?? []).some((item: Row) => !!item.produto_id)
-    && (form.itens ?? []).filter((item: Row) => item.produto_id).every((item: Row) => Number.isInteger(Number(item.quantidade)) && Number(item.quantidade) >= 1);
+    && (form.itens ?? []).filter((item: Row) => item.produto_id).every((item: Row) => isValidQuantity(item.quantidade, allowsFraction(item.produto_id)));
   const requiredValid = module === 'fornecedores'
     ? !!String(form.nome ?? '').trim() && String(form.cnpj ?? '').replace(/\D/g, '').length === 14
     : module === 'funcionarios'
@@ -160,8 +162,8 @@ export function BusinessEditorPage({ module, recordId }: Props) {
     event.preventDefault(); setError('');
     if (module === 'orcamentos') {
       const items = (form.itens ?? []).filter((item: Row) => item.produto_id);
-      if (!form.titulo?.trim() || !form.cliente_id || !items.length || items.some((item: Row) => !Number.isInteger(Number(item.quantidade)) || Number(item.quantidade) < 1)) {
-        setError('Informe o título, selecione um cliente e adicione produtos com quantidades inteiras maiores que zero.'); return;
+      if (!form.titulo?.trim() || !form.cliente_id || !items.length || !quoteItemsValid) {
+        setError('Informe o título, selecione um cliente e adicione produtos com quantidades maiores que zero. Só produtos vendidos por peso, volume ou metro aceitam fração.'); return;
       }
     }
     setSaving(true);
@@ -304,7 +306,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
             const product = (options.products ?? []).find((entry) => String(entry.id) === String(item.produto_id));
             return <div className={styles.itemRow} key={`${item.produto_id}-${index}`}>
               <div className={styles.field}><TextField fullWidth select label="Produto" disabled={quoteLocked} value={item.produto_id ?? ''} onChange={(event) => setForm((current) => ({ ...current, itens: current.itens.map((row: Row, position: number) => position === index ? { ...row, produto_id: event.target.value } : row) }))} sx={entityQuoteFieldSx} slotProps={{ select: { MenuProps: entityMenuProps } }}><MenuItem value="">Selecione um produto</MenuItem>{(options.products ?? []).map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.nome}</MenuItem>)}</TextField></div>
-              <div className={styles.field}><TextField fullWidth label="Quantidade" disabled={quoteLocked} type="number" value={item.quantidade ?? 1} placeholder="Ex.: 1" onChange={(event) => setForm((current) => ({ ...current, itens: current.itens.map((row: Row, position: number) => position === index ? { ...row, quantidade: event.target.value } : row) }))} sx={entityQuoteFieldSx} slotProps={{ htmlInput: { min: 1, step: 1 } }} /></div>
+              <div className={styles.field}><TextField fullWidth label="Quantidade" disabled={quoteLocked} type="number" value={item.quantidade ?? 1} placeholder="Ex.: 1" onChange={(event) => setForm((current) => ({ ...current, itens: current.itens.map((row: Row, position: number) => position === index ? { ...row, quantidade: event.target.value } : row) }))} sx={entityQuoteFieldSx} slotProps={{ htmlInput: allowsFraction(item.produto_id) ? { min: 0.001, step: 0.001 } : { min: 1, step: 1 } }} /></div>
               <div className={styles.lineTotal}><span>Subtotal estimado</span><strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(item.quantidade || 0) * Number(product?.preco_venda || 0))}</strong></div>
               <button disabled={quoteLocked} type="button" className={styles.removeItem} aria-label="Remover produto" onClick={() => setForm((current) => ({ ...current, itens: current.itens.filter((_: Row, position: number) => position !== index) }))}><Icon icon="mdi:trash-can-outline" /></button>
             </div>;
