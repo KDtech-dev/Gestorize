@@ -12,10 +12,10 @@ import { extensaoDaImagem, prepararImagem } from "@utils/imagens";
 
 type DadosProduto = z.infer<typeof produtoSchema>;
 
-const getProdutos = async (): Promise<
+const getProdutos = async (parametros?: Record<string, string | number>): Promise<
     ArrayResponseType<ProdutoType>
 > => {
-    const response = await getAxios().get("/produtos");
+    const response = await getAxios().get("/produtos", { params: parametros });
 
     return response.data;
 };

@@ -12,6 +12,7 @@
       "@context/*": ["./src/context/*"],
       "@api/*": ["./src/api/*"],
       "@configs/*": ["./src/configs/*"],
+      "@hooks/*": ["./src/hooks/*"],
       "@utils/*": ["./src/utils/*"],
       "@@core/*": ["./src/@core/*"],
       "@assets/*": ["./assets/*"],

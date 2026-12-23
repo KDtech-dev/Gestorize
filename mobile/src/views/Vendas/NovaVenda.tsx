@@ -87,7 +87,7 @@ export default function NovaVenda() {
     setCarregandoProdutos(true);
     const [produtosResult, orcamentosResult] = await Promise.allSettled([
       podeCriar ? getProdutos() : Promise.resolve(null),
-      podeVerOrcamentos ? getOrcamentos() : Promise.resolve(null),
+      podeVerOrcamentos ? getOrcamentos({ vendavel: 1 }) : Promise.resolve(null),
     ]);
 
     let produtosCarregados: ProdutoType[] = [];
@@ -109,7 +109,7 @@ export default function NovaVenda() {
     }
     setCarregandoProdutos(false);
     if (orcamentosResult.status === 'fulfilled' && orcamentosResult.value) {
-      orcamentosCarregados = (orcamentosResult.value.data ?? []).filter((orcamento) => orcamento.status === 'aprovado');
+      orcamentosCarregados = orcamentosResult.value.data ?? [];
       setOrcamentos(orcamentosCarregados);
     } else if (orcamentosResult.status === 'rejected') {
       setOrcamentos([]);
@@ -122,7 +122,7 @@ export default function NovaVenda() {
     void carregar().then(async ({ produtos: carregados, orcamentos: orcamentosAprovados }) => {
       const vendaId = route.params?.retomarVendaId;
       if (!ativo || !vendaId) return;
-      const historico = await (podeVerVendas ? getVendas() : getMinhasVendas());
+      const historico = await (podeVerVendas ? getVendas : getMinhasVendas)({ id: vendaId });
       const venda = (historico.data ?? []).find((item) => item.id === vendaId && item.status === 'estornada');
       if (!venda) throw new Error('A venda estornada não foi encontrada para recuperar o carrinho.');
       const linhas = (venda.itens ?? []).map((item) => {

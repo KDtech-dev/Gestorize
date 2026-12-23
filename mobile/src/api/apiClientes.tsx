@@ -3,8 +3,8 @@ import { ArrayResponseType, ClienteType, ResponseType } from "@context/types";
 import { clienteSchema } from "@schemas/ClienteSchema";
 import { z } from "zod";
 
-const getClientes = async (): Promise<ArrayResponseType<ClienteType>> => {
-    const response = await getAxios().get("/clientes");
+const getClientes = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<ClienteType>> => {
+    const response = await getAxios().get("/clientes", { params: parametros });
 
     return response.data;
 };

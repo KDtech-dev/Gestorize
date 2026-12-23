@@ -1,5 +1,5 @@
 import { getAxios } from '@configs/axios';
-import { ProdutoType, ResponseType } from '@context/types';
+import { ArrayResponseType, ProdutoType, ResponseType } from '@context/types';
 
 export type FormaPagamento = 'pix' | 'dinheiro' | 'debito' | 'credito';
 
@@ -33,13 +33,13 @@ export type VendaType = {
   itens: VendaItem[];
 };
 
-export const getVendas = async (): Promise<ResponseType<VendaType[]>> => {
-  const response = await getAxios().get('/vendas');
+export const getVendas = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<VendaType>> => {
+  const response = await getAxios().get('/vendas', { params: parametros });
   return response.data;
 };
 
-export const getMinhasVendas = async (): Promise<ResponseType<VendaType[]>> => {
-  const response = await getAxios().get('/vendas/minhas');
+export const getMinhasVendas = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<VendaType>> => {
+  const response = await getAxios().get('/vendas/minhas', { params: parametros });
   return response.data;
 };
 

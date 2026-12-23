@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   Animated,
   FlatList,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Nav from '@components/utilities/Nav';
 import SearchBar from '@components/ui/SearchBar';
@@ -18,14 +18,15 @@ import Orcamento from '@components/ui-lists/Orcamento';
 import { useTheme } from '@context/ThemeContext';
 import { OrcamentoType, RootStackParamList } from '@context/types';
 import { getOrcamentos } from '@api/apiOrcamentos';
+import { useListaPaginada } from '@hooks/useListaPaginada';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@context/AuthContext';
+import { periodo } from '@utils/listagem';
 import { can } from '@utils/permissions';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 type Filtro = '24h' | '7d' | 'mes' | null;
 type FiltroStatus = 'pendente' | 'aprovado' | 'vendido' | null;
-const PAGE_SIZE = 10;
 
 const filtros: { id: Exclude<Filtro, null>; label: string }[] = [
   { id: '24h', label: 'Últimas 24h' },
@@ -36,66 +37,24 @@ const filtros: { id: Exclude<Filtro, null>; label: string }[] = [
 const nomeCliente = (orcamento: OrcamentoType) =>
   orcamento.cliente?.nome ?? 'Cliente não informado';
 
+const avisarFalha = (error: any) => Toast.show({
+  type: 'error',
+  text1: 'Erro ao carregar orçamentos',
+  text2: error?.response?.data?.message ?? 'Tente novamente.',
+});
+
 const Orcamentos = () => {
   const navigation = useNavigation<Navigation>();
   const { colors } = useTheme();
   const { user } = useAuth();
   const podeCriar = can(user, 'orcamentos.criar');
-  const [orcamentos, setOrcamentos] = useState<OrcamentoType[]>([]);
   const [search, setSearch] = useState('');
   const [selectedFiltro, setSelectedFiltro] = useState<Filtro>(null);
   const [selectedStatus, setSelectedStatus] = useState<FiltroStatus>(null);
-  const [loading, setLoading] = useState(true);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  const carregarOrcamentos = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await getOrcamentos();
-      setOrcamentos(response.data ?? []);
-      setVisibleCount(PAGE_SIZE);
-    } catch (error: any) {
-      Toast.show({
-        type: 'error',
-        text1: 'Erro ao carregar orçamentos',
-        text2: error?.response?.data?.message ?? 'Tente novamente.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(useCallback(() => { carregarOrcamentos(); }, [carregarOrcamentos]));
-
-  const filteredData = useMemo(() => {
-    const termo = search.trim().toLocaleLowerCase('pt-BR');
-    const agora = new Date();
-
-    return orcamentos.filter((item) => {
-      const cliente = nomeCliente(item).toLocaleLowerCase('pt-BR');
-      const titulo = item.titulo?.toLocaleLowerCase('pt-BR') ?? '';
-      const id = item.id.toLocaleLowerCase('pt-BR');
-      const correspondeBusca = !termo || titulo.includes(termo) || cliente.includes(termo) || id.includes(termo);
-      const data = new Date(`${item.data_orcamento}T00:00:00`);
-      let correspondeFiltro = true;
-
-      if (selectedFiltro === '24h') {
-        correspondeFiltro = !Number.isNaN(data.getTime()) && agora.getTime() - data.getTime() <= 86400000 && data <= agora;
-      } else if (selectedFiltro === '7d') {
-        correspondeFiltro = !Number.isNaN(data.getTime()) && agora.getTime() - data.getTime() <= 7 * 86400000 && data <= agora;
-      } else if (selectedFiltro === 'mes') {
-        correspondeFiltro = !Number.isNaN(data.getTime()) && data.getMonth() === agora.getMonth() && data.getFullYear() === agora.getFullYear();
-      }
-
-      const correspondeStatus = !selectedStatus || (item.status ?? 'pendente') === selectedStatus;
-      return correspondeBusca && correspondeFiltro && correspondeStatus;
-    });
-  }, [orcamentos, search, selectedFiltro, selectedStatus]);
-
-  useEffect(() => setVisibleCount(PAGE_SIZE), [search, selectedFiltro, selectedStatus]);
-  const visibleData = useMemo(() => filteredData.slice(0, visibleCount), [filteredData, visibleCount]);
-  const carregarMais = useCallback(() => setVisibleCount((atual) => Math.min(atual + PAGE_SIZE, filteredData.length)), [filteredData.length]);
+  const filtrosAtivos = { busca: search, status: selectedStatus ?? undefined, ...periodo(selectedFiltro) };
+  const { itens, total, carregando, recarregar, carregarMais } = useListaPaginada<OrcamentoType>(getOrcamentos, filtrosAtivos, avisarFalha);
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollY.setValue(event.nativeEvent.contentOffset.y);
@@ -105,7 +64,7 @@ const Orcamentos = () => {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Nav
         title="Orçamentos"
-        subtitle={`${filteredData.length} de ${orcamentos.length} cadastrados`}
+        subtitle={`${total} ${total === 1 ? 'registro' : 'registros'}`}
         onBackPress={() => navigation.goBack()}
         rightType={podeCriar ? "add" : "menu"}
         onAddPress={() => navigation.navigate('NovoOrcamento', { modo: 'criar' })}
@@ -150,12 +109,12 @@ const Orcamentos = () => {
       </AnimatedListHeader>
 
       <Animated.FlatList
-        data={visibleData}
+        data={itens}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        refreshing={loading}
-        onRefresh={carregarOrcamentos}
+        refreshing={carregando}
+        onRefresh={recarregar}
         renderItem={({ item }) => (
           <Orcamento
             title={item.titulo || `Orçamento ${item.id.slice(0, 8)}`}

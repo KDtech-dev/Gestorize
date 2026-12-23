@@ -12,8 +12,8 @@ export type OrcamentoItemPayload = {
   quantidade: number;
 };
 
-const getOrcamentos = async (): Promise<ArrayResponseType<OrcamentoType>> => {
-  const response = await getAxios().get("/orcamentos");
+const getOrcamentos = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<OrcamentoType>> => {
+  const response = await getAxios().get("/orcamentos", { params: parametros });
   return response.data;
 };
 

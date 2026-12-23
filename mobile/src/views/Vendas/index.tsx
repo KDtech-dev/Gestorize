@@ -1,5 +1,5 @@
 import { formatarQuantidade } from '@utils/quantidade';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Text, List } from 'react-native-paper';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -8,6 +8,8 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Nav from '@components/utilities/Nav';
 import Button from '@components/botoes/Button';
 import { estornarVenda, getMinhasVendas, getVendas, VendaType } from '@api/apiVendas';
+import { DashboardResumo, getDashboardResumo } from '@api/apiDashboard';
+import { useListaPaginada } from '@hooks/useListaPaginada';
 import { useTheme } from '@context/ThemeContext';
 import { can, canSell } from '@utils/permissions';
 import { useAuth } from '@context/AuthContext';
@@ -18,17 +20,17 @@ import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 const moeda = (valor: number | string | null | undefined) => Number(valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pagamentos: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito' };
 
+const SEM_FILTROS = {};
+
 export default function Vendas() {
   const navigation = useNavigation<any>();
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
   const podeVer = can(user, 'vendas.ver');
   const podeVender = canSell(user);
-  const [vendas, setVendas] = useState<VendaType[]>([]);
-  const [carregando, setCarregando] = useState(true);
+  const [resumo, setResumo] = useState<DashboardResumo['vendas_hoje'] | null>(null);
   const [erro, setErro] = useState('');
   const [abertaId, setAbertaId] = useState<string | undefined>();
-  const [hoje, setHoje] = useState(() => new Date());
   const [estornandoId, setEstornandoId] = useState('');
   const [returnTarget, setReturnTarget] = useState<VendaType | null>(null);
   const [returnBadgeCode, setReturnBadgeCode] = useState('');
@@ -38,43 +40,26 @@ export default function Vendas() {
   const scanEmAndamento = useRef(false);
   const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
 
+  const autorizado = podeVer || podeVender;
+  const { itens: vendas, total, carregando, recarregar, carregarMais } = useListaPaginada<VendaType>(
+    podeVer ? getVendas : getMinhasVendas,
+    SEM_FILTROS,
+    (error) => setErro(error?.response?.data?.message ?? 'Não foi possível carregar o histórico de vendas.'),
+    autorizado,
+  );
+
   useFocusEffect(useCallback(() => {
     let ativo = true;
-    setHoje(new Date());
-    setCarregando(true);
-    if (!podeVer && !podeVender) {
-      setVendas([]);
-      setErro('Seu perfil não tem permissão para consultar as vendas.');
-      setCarregando(false);
-      return () => { ativo = false; };
-    }
-    (podeVer ? getVendas() : getMinhasVendas()).then((resposta) => {
-      if (ativo) {
-        const registros = (resposta.data ?? [])
-          .map((venda) => ({ venda, timestamp: Date.parse(venda.vendido_em) }))
-          .sort((a, b) => b.timestamp - a.timestamp)
-          .map(({ venda }) => venda);
-        setVendas(registros);
-        setErro('');
-      }
-    }).catch((error: any) => {
-      if (ativo) setErro(error?.response?.data?.message ?? 'Não foi possível carregar o histórico de vendas.');
-    }).finally(() => { if (ativo) setCarregando(false); });
+    setErro(autorizado ? '' : 'Seu perfil não tem permissão para consultar as vendas.');
+    if (autorizado) getDashboardResumo().then((dados) => { if (ativo) setResumo(dados.vendas_hoje); }).catch(() => { if (ativo) setResumo(null); });
     return () => { ativo = false; };
-  }, [podeVer, podeVender]));
+  }, [autorizado]));
 
-  const vendasHoje = useMemo(() => vendas.filter((venda) => venda.status !== 'estornada' && (() => {
-    const data = new Date(venda.vendido_em);
-    return data.getFullYear() === hoje.getFullYear() && data.getMonth() === hoje.getMonth() && data.getDate() === hoje.getDate();
-  })()), [vendas, hoje]);
-  const faturamento = vendasHoje.reduce((total, venda) => total + Number(venda.valor_total), 0);
-  const ticketMedio = vendasHoje.length ? faturamento / vendasHoje.length : 0;
-  const operadores = new Set(vendasHoje.map((venda) => venda.vendedor?.trim() || 'Operador não informado')).size;
   const indicadores = [
-    { label: 'Vendas hoje', value: String(vendasHoje.length), caption: 'Vendas concluídas hoje', icon: 'receipt-text-outline' as const },
-    { label: 'Faturamento', value: moeda(faturamento), caption: 'Soma das vendas de hoje', icon: 'cash-multiple' as const },
-    { label: 'Ticket médio', value: moeda(ticketMedio), caption: 'Valor médio por venda hoje', icon: 'chart-line' as const },
-    { label: 'Operadores', value: String(operadores), caption: 'Com vendas registradas hoje', icon: 'account-tie-outline' as const },
+    { label: 'Vendas hoje', value: resumo ? String(resumo.quantidade) : '—', caption: 'Vendas concluídas hoje', icon: 'receipt-text-outline' as const },
+    { label: 'Faturamento', value: resumo ? moeda(resumo.faturamento) : '—', caption: 'Soma das vendas de hoje', icon: 'cash-multiple' as const },
+    { label: 'Ticket médio', value: resumo ? moeda(resumo.quantidade ? resumo.faturamento / resumo.quantidade : 0) : '—', caption: 'Valor médio por venda hoje', icon: 'chart-line' as const },
+    { label: 'Operadores', value: resumo ? String(resumo.operadores.length) : '—', caption: 'Com vendas registradas hoje', icon: 'account-tie-outline' as const },
   ];
 
   const imprimirComprovante = async (venda: VendaType) => {
@@ -165,13 +150,13 @@ export default function Vendas() {
     <View style={styles.metrics}>
       {indicadores.map((item) => <View key={item.label} style={[styles.metricCard, { backgroundColor: colors.surface, borderColor: colors.border, shadowColor: isDark ? '#ffffff' : '#000000' }]}>
         <View style={styles.metricTop}><View style={[styles.metricIcon, { backgroundColor: `${colors.primary}20` }]}><MaterialCommunityIcons name={item.icon} size={19} color={colors.primary} /></View></View>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.metricValue, { color: colors.text }]}>{carregando ? '—' : item.value}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.metricValue, { color: colors.text }]}>{item.value}</Text>
         <Text style={[styles.metricLabel, { color: colors.muted }]}>{item.label}</Text>
         <Text style={[styles.metricCaption, { color: colors.muted }]}>{item.caption}</Text>
       </View>)}
     </View>
     <View style={[styles.panelHeading, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View><Text style={[styles.heading, { color: colors.text }]}>{podeVer ? 'Histórico de vendas' : 'Minhas vendas'}</Text><Text style={[styles.subtitle, { color: colors.muted }]}>{vendas.length} registros</Text></View>
+      <View><Text style={[styles.heading, { color: colors.text }]}>{podeVer ? 'Histórico de vendas' : 'Minhas vendas'}</Text><Text style={[styles.subtitle, { color: colors.muted }]}>{total} registros</Text></View>
       {carregando ? <ActivityIndicator color={colors.primary} /> : null}
     </View>
     {erro ? <Text style={[styles.error, { color: colors.error }]}>{erro}</Text> : null}
@@ -186,6 +171,10 @@ export default function Vendas() {
       ListHeaderComponent={cabecalhoHistorico}
       ListEmptyComponent={!carregando && !erro ? <Text style={[styles.empty, { color: colors.muted }]}>Ainda não há vendas registradas.</Text> : undefined}
       contentContainerStyle={styles.content}
+      refreshing={carregando}
+      onRefresh={() => { setErro(''); recarregar(); }}
+      onEndReached={carregarMais}
+      onEndReachedThreshold={0.45}
       initialNumToRender={8}
       maxToRenderPerBatch={8}
       windowSize={7}

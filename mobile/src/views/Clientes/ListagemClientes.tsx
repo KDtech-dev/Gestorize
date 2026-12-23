@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import {
   Animated,
   FlatList,
@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Nav from '@components/utilities/Nav';
 import SearchBar from '@components/ui/SearchBar';
@@ -19,13 +19,13 @@ import Cliente from '@components/ui-lists/Cliente';
 import { useTheme } from '@context/ThemeContext';
 import { ClienteType, RootStackParamList } from '@context/types';
 import { getClientes } from '@api/apiClientes';
+import { useListaPaginada } from '@hooks/useListaPaginada';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@context/AuthContext';
 import { can } from '@utils/permissions';
 
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
-const PAGE_SIZE = 10;
 
 const tiposCliente = [
   {
@@ -38,62 +38,25 @@ const tiposCliente = [
   },
 ] as const;
 
+const avisarFalha = (error: any) => Toast.show({
+  type: 'error',
+  text1: 'Erro ao carregar clientes',
+  text2: error?.response?.data?.message ?? 'Tente novamente.',
+});
+
 const Clientes = () => {
   const navigation = useNavigation<Navigation>();
   const { colors } = useTheme();
   const { user } = useAuth();
   const podeCriar = can(user, 'clientes.criar');
-  const [clientes, setClientes] = useState<ClienteType[]>([]);
   const [selectedTipo, setSelectedTipo] = useState<'PF' | 'PJ' | null>(
     null,
   );
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  const carregarClientes = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await getClientes();
-      setClientes(response.data);
-      setVisibleCount(PAGE_SIZE);
-    } catch (error) {
-      Toast.show({
-        type: "error",
-        text1: "Erro ao carregar Clientes",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      carregarClientes();
-    }, [carregarClientes]),
-  );
-
-  const filteredData = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-
-    return clientes.filter((item) => {
-      const matchTipo = selectedTipo
-        ? item.tipo.toUpperCase() === selectedTipo
-        : true;
-
-      const matchSearch =
-        !normalizedSearch ||
-        item.nome.toLowerCase().includes(normalizedSearch) ||
-        item?.email?.toLowerCase().includes(normalizedSearch);
-
-      return matchTipo && matchSearch;
-    });
-  }, [clientes, search, selectedTipo]);
-
-  useEffect(() => setVisibleCount(PAGE_SIZE), [search, selectedTipo]);
-  const visibleData = useMemo(() => filteredData.slice(0, visibleCount), [filteredData, visibleCount]);
-  const carregarMais = useCallback(() => setVisibleCount((atual) => Math.min(atual + PAGE_SIZE, filteredData.length)), [filteredData.length]);
+  const filtros = { busca: search, tipo: selectedTipo?.toLowerCase() };
+  const { itens, total, carregando, recarregar, carregarMais } = useListaPaginada<ClienteType>(getClientes, filtros, avisarFalha);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -115,7 +78,7 @@ const Clientes = () => {
     >
       <Nav
         title="Clientes"
-        subtitle={`${filteredData.length} de ${clientes.length} cadastrados`}
+        subtitle={`${total} ${total === 1 ? 'registro' : 'registros'}`}
         onBackPress={() => navigation.goBack()}
         rightType={podeCriar ? "add" : "menu"}
         onAddPress={() => navigation.navigate("NovoCliente", {
@@ -125,7 +88,7 @@ const Clientes = () => {
 
       <AnimatedListHeader scrollY={scrollY}>
         <SearchBar
-          placeholder="Busque por nome ou e-mail"
+          placeholder="Busque por nome, documento, telefone ou e-mail"
           value={search}
           onChangeText={setSearch}
         />
@@ -154,12 +117,12 @@ const Clientes = () => {
       </AnimatedListHeader>
 
       <Animated.FlatList
-        data={visibleData}
+        data={itens}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        refreshing={loading}
-        onRefresh={carregarClientes}
+        refreshing={carregando}
+        onRefresh={recarregar}
         renderItem={({ item }) => (
           <Cliente
             tipo={item.tipo.toUpperCase() as 'PF' | 'PJ'}
