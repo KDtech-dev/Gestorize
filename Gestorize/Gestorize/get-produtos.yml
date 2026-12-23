@@ -8,7 +8,7 @@ http:
   url: http://127.0.0.1:8000/api/produtos
   auth:
     type: bearer
-    token: XX8MrO7bGqROzCgGS3yopAP6wCCTE30FjhwlISJ5ffguZ4x4BZcJ8RtlnWEZvOJG9ATitQDYe871eQ2l
+    token: "{{token}}"
 
 settings:
   encodeUrl: true
