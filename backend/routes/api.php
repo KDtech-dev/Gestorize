@@ -18,7 +18,7 @@ use App\Http\Controllers\Api\VendaController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\EtiquetaController;
 
-Route::post('login', [AuthController::class, 'login']);
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('organizations')->middleware('global.admin')->group(function () {
@@ -118,7 +118,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/', [OrcamentoController::class, 'store'])->middleware('permission:orcamentos.criar');
         Route::get('/{id}', [OrcamentoController::class, 'show'])->middleware('permission:orcamentos.ver');
         Route::put('/{id}', [OrcamentoController::class, 'update'])->middleware('permission:orcamentos.editar');
-        Route::patch('/{id}/aprovar', [OrcamentoController::class, 'aprovar']);
+        Route::patch('/{id}/aprovar', [OrcamentoController::class, 'aprovar'])->middleware('permission:orcamentos.aprovar');
         Route::delete('/{id}', [OrcamentoController::class, 'destroy'])->middleware('permission:orcamentos.excluir');
     });
 

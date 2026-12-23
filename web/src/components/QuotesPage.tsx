@@ -103,7 +103,7 @@ export function QuotesPage() {
   const canCreate = can('orcamentos.criar');
   const canEdit = can('orcamentos.editar');
   const canDelete = can('orcamentos.excluir');
-  const canApprove = canCreate || canEdit || can('orcamentos.aprovar');
+  const canApprove = can('orcamentos.aprovar');
 
   const reload = async () => setQuotes(unwrapList(await apiFetch<unknown>('/orcamentos')));
   useEffect(() => {

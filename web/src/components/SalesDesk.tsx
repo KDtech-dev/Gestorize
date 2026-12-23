@@ -38,6 +38,7 @@ export function SalesDesk() {
   const searchParams = useSearchParams();
   const returnedSaleId = searchParams.get('retomar');
   const { can, user } = useAuth();
+  const canDiscount = can('vendas.desconto');
   const { showToast } = useToast();
   const [receipt, setReceipt] = useState<Sale | null>(null);
   const [returnTarget, setReturnTarget] = useState<Sale | null>(null);
@@ -120,7 +121,7 @@ export function SalesDesk() {
   }, [products, search]);
   const rowPrice = (row: CartRow) => row.precoUnitario ?? Number(row.produto.preco_venda);
   const subtotal = cart.reduce((sum, row) => sum + rowPrice(row) * row.quantidade, 0);
-  const rawDiscount = Math.max(0, Number(discountInput) || 0);
+  const rawDiscount = canDiscount ? Math.max(0, Number(discountInput) || 0) : 0;
   const appliedPercentage = Math.min(rawDiscount, 100);
   const appliedDiscount = Math.min(subtotal, discountMode === 'percent' ? subtotal * appliedPercentage / 100 : rawDiscount);
   const total = Math.max(0, subtotal - appliedDiscount);
@@ -393,6 +394,7 @@ export function SalesDesk() {
           approvedQuotesAvailable={quotes.length > 0}
           subtotal={subtotal}
           appliedDiscount={appliedDiscount}
+          canDiscount={canDiscount}
           total={total}
           discountMode={discountMode}
           discountInput={discountInput}
@@ -436,7 +438,7 @@ export function SalesDesk() {
         <DialogContent>
           <Typography sx={{ color: 'var(--muted)', fontSize: 13, mb: 2 }}>A venda #{returnTarget?.id.slice(0, 8).toUpperCase()} será estornada e os itens voltarão ao estoque. Peça ao gestor para escanear o crachá e confirmar com a senha da própria conta.</Typography>
           <Stack spacing={1.5}>
-            <TextField autoFocus fullWidth label="Código do crachá do gestor" value={returnBadgeCode} onChange={(event) => setReturnBadgeCode(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); setReturnBadgeCode(event.currentTarget.value.trim()); document.getElementById('desk-void-manager-password')?.focus(); } }} />
+            <TextField autoFocus fullWidth label="Código do crachá do gestor" value={returnBadgeCode} onChange={(event) => setReturnBadgeCode(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); setReturnBadgeCode((event.target as HTMLInputElement).value.trim()); document.getElementById('desk-void-manager-password')?.focus(); } }} />
             <TextField id="desk-void-manager-password" fullWidth type="password" label="Senha do gestor" value={returnPassword} onChange={(event) => setReturnPassword(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void returnSale(); }} />
           </Stack>
         </DialogContent>
