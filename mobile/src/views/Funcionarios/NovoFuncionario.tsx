@@ -99,6 +99,7 @@ export default function NovoFuncionario() {
             defaultValues: {
                 name: "",
                 email: "",
+                current_password: "",
                 password: "",
                 password_confirmation: "",
                 telefone: "",
@@ -217,6 +218,7 @@ export default function NovoFuncionario() {
                 reset({
                     name: funcionario.nome ?? "",
                     email: funcionario.email ?? "",
+                    current_password: "",
                     password: "",
                     password_confirmation: "",
                     telefone: onlyNumbers(funcionario.telefone ?? "", 11),
@@ -314,6 +316,7 @@ export default function NovoFuncionario() {
                 role: data.role,
                 ...(podeGerenciarAcessos ? { permissions: data.permissions ?? [] } : {}),
             } : {}),
+            ...(isProprioUsuario && data.current_password ? { current_password: data.current_password } : {}),
         };
 
         const senha = {
@@ -379,7 +382,7 @@ export default function NovoFuncionario() {
                     });
                 }
 
-                reset({ ...data, password: "", password_confirmation: "" });
+                reset({ ...data, current_password: "", password: "", password_confirmation: "" });
                 setAvatarOriginal(avatar);
             }
         } catch (error) {
@@ -518,6 +521,26 @@ export default function NovoFuncionario() {
                             </>
                         )}
                     />
+
+                    {isProprioUsuario && (
+                        <Controller
+                            control={control}
+                            name="current_password"
+                            render={({ field: { value, onChange }, fieldState: { error } }) => (
+                                <>
+                                    <EditableTextCard
+                                        label="Senha atual"
+                                        placeholder="Obrigatória para trocar e-mail ou senha"
+                                        value={value ?? ""}
+                                        tipo="password"
+                                        onChangeText={onChange}
+                                    />
+
+                                    <InputError message={error?.message} />
+                                </>
+                            )}
+                        />
+                    )}
 
                     <Controller
                         control={control}

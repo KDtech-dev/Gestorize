@@ -178,6 +178,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
         const employeePayload: Row = { name: String(payload.name).trim(), email: String(payload.email).trim(), telefone: String(payload.telefone ?? '').replace(/\D/g, '') || null, cpf: String(payload.cpf ?? '').replace(/\D/g, ''), data_nascimento: payload.data_nascimento };
         if (!isSelf) employeePayload.role = payload.role ?? 'funcionario';
         if (canEditAccess) employeePayload.permissions = payload.permissions ?? [];
+        if (isSelf && payload.current_password) employeePayload.current_password = payload.current_password;
         if (payload.password) { employeePayload.password = payload.password; employeePayload.password_confirmation = payload.password_confirmation; }
         payload = employeePayload;
       } else {
@@ -204,6 +205,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
   const employeeFields = <>
     <Input label="Nome completo" name="name" value={form.name} onChange={change} required placeholder="Ex.: Maria da Silva" />
     <Input label="E-mail" name="email" value={form.email} onChange={change} type="email" required placeholder="nome@empresa.com.br" />
+    {isSelf && <Input label="Senha atual" name="current_password" value={form.current_password} onChange={change} type="password" hint="Obrigatória para trocar o próprio e-mail ou senha." placeholder="Digite sua senha atual" />}
     <Input label={edit ? 'Nova senha (opcional)' : 'Senha'} name="password" value={form.password} onChange={change} type="password" required={!edit} hint="Mínimo de 8 caracteres." placeholder={edit ? 'Deixe em branco para manter a senha atual' : 'Crie uma senha com pelo menos 8 caracteres'} />
     <Input label="Confirmar senha" name="password_confirmation" value={form.password_confirmation} onChange={change} type="password" required={!edit} placeholder="Digite a senha novamente" />
     <Input label="Telefone" name="telefone" value={form.telefone} onChange={change} placeholder="(11) 99999-9999" />

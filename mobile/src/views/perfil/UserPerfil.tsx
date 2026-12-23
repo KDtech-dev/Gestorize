@@ -25,7 +25,7 @@ const schema = z.object({
   name: z.string().min(2, 'Informe seu nome.').max(255),
   email: z.string().email('Informe um e-mail válido.'),
   telefone: z.string(), cpf: z.string(), data_nascimento: z.string(),
-  password: z.string().optional(), password_confirmation: z.string().optional(),
+  current_password: z.string().optional(), password: z.string().optional(), password_confirmation: z.string().optional(),
   cep: z.string(), logradouro: z.string(), numero: z.string(), complemento: z.string(),
   bairro: z.string(), cidade: z.string(), estado: z.string(),
 }).superRefine((values, context) => {
@@ -45,9 +45,9 @@ export default function UserPerfil() {
   const [perfil, setPerfil] = useState<UserType | null>(user ?? null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const { control, handleSubmit, reset, formState: { isDirty } } = useForm<FormData>({
+  const { control, handleSubmit, reset, setError, formState: { isDirty } } = useForm<FormData>({
     resolver: zodResolver(schema), mode: 'onChange',
-    defaultValues: { name: '', email: '', telefone: '', cpf: '', data_nascimento: '', password: '', password_confirmation: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' },
+    defaultValues: { name: '', email: '', telefone: '', cpf: '', data_nascimento: '', current_password: '', password: '', password_confirmation: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '' },
   });
   const unsavedGuard = useUnsavedChangesGuard({ hasUnsavedChanges: isDirty, message: 'As alterações do perfil não foram salvas. Deseja sair e descartar as alterações?' });
 
@@ -58,7 +58,7 @@ export default function UserPerfil() {
       name: data.nome ?? data.name ?? '', email: data.email ?? '',
       telefone: onlyNumbers(data.funcionario?.telefone ?? '', 11), cpf: onlyNumbers(data.funcionario?.cpf ?? '', 11),
       data_nascimento: dateFromApi(data.funcionario?.data_nascimento?.slice(0, 10)) ?? '',
-      password: '', password_confirmation: '', cep: vazio(address, 'cep'), logradouro: vazio(address, 'logradouro'),
+      current_password: '', password: '', password_confirmation: '', cep: vazio(address, 'cep'), logradouro: vazio(address, 'logradouro'),
       numero: vazio(address, 'numero'), complemento: vazio(address, 'complemento'), bairro: vazio(address, 'bairro'),
       cidade: vazio(address, 'cidade'), estado: vazio(address, 'estado'),
     });
@@ -73,6 +73,11 @@ export default function UserPerfil() {
   }, []);
 
   const salvar = handleSubmit(async (values) => {
+    const trocaCredencial = !!values.password || values.email.trim() !== (perfil?.email ?? '');
+    if (trocaCredencial && !values.current_password) {
+      setError('current_password', { type: 'manual', message: 'Informe sua senha atual para alterar o e-mail ou a senha.' });
+      return;
+    }
     try {
       setSaving(true);
       const payload: Record<string, any> = {
@@ -83,6 +88,7 @@ export default function UserPerfil() {
       const cpf = onlyNumbers(values.cpf, 11);
       if (cpf) payload.funcionario.cpf = cpf;
       if (values.password) payload.password = values.password;
+      if (trocaCredencial) payload.current_password = values.current_password;
       const { data } = await updateCurrentUser(payload);
       preencher(data);
       await updateUser(data);
@@ -113,9 +119,9 @@ export default function UserPerfil() {
         <Controller control={control} name="data_nascimento" render={({ field: { value, onChange }, fieldState: { error } }) => <><DateField label="Data de nascimento" value={value ?? ''} onChange={(text) => onChange(formatDate(text))} /><InputError message={error?.message} /></>} />
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Endereço</Text>
         {campo('cep', 'CEP', '00000-000', 'number', (v) => onlyNumbers(v, 8), formatCep)}{campo('logradouro', 'Logradouro')}{campo('numero', 'Número')}{campo('complemento', 'Complemento')}{campo('bairro', 'Bairro')}{campo('cidade', 'Cidade')}{campo('estado', 'Estado (UF)', 'UF', 'string', (v) => v.toUpperCase(), (v) => v.toUpperCase())}
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Alterar senha</Text>
-        <Text style={[styles.helper, { color: colors.muted }]}>A senha atual é protegida e não pode ser exibida. Deixe os campos abaixo vazios para mantê-la.</Text>
-        {campo('password', 'Nova senha', 'Deixe em branco para manter', 'password')}{campo('password_confirmation', 'Confirme a nova senha', 'Repita a nova senha', 'password')}
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>E-mail e senha</Text>
+        <Text style={[styles.helper, { color: colors.muted }]}>Para trocar o e-mail ou a senha, confirme a senha atual. As outras sessões abertas serão encerradas.</Text>
+        {campo('current_password', 'Senha atual', 'Obrigatória para trocar e-mail ou senha', 'password')}{campo('password', 'Nova senha', 'Deixe em branco para manter', 'password')}{campo('password_confirmation', 'Confirme a nova senha', 'Repita a nova senha', 'password')}
         <Button title={saving ? 'Salvando...' : 'Salvar alterações'} onPress={salvar} disabled={!isDirty || saving} />
       </KeyboardAwareScrollView>}
   </View>;
