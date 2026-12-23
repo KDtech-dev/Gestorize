@@ -161,7 +161,7 @@ class VendaService
 
             $itens = $venda->itens->sortBy('produto_id')->values();
             $produtoIds = $itens->pluck('produto_id')->filter()->unique()->values();
-            $produtos = Produto::query()->whereIn('id', $produtoIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $produtos = Produto::withTrashed()->whereIn('id', $produtoIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             if ($itens->contains(fn ($item) => empty($item->produto_id)) || $produtos->count() !== $produtoIds->count()) {
                 throw ValidationException::withMessages(['itens' => ['Não foi possível devolver todos os produtos ao estoque. Confira se os produtos da venda ainda existem.']]);
             }

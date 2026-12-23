@@ -2,15 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\Endereco;
 use App\Models\Fornecedor;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class FornecedorService
 {
     public function __construct(
-        private FornecedorImagemService $fornecedorImagemService
+        private FornecedorImagemService $fornecedorImagemService,
+        private EnderecoService $enderecos,
     ) {}
 
     public function listar()
@@ -23,14 +24,11 @@ class FornecedorService
     public function criar(array $dados): Fornecedor
     {
         return DB::transaction(function () use ($dados) {
-            /** @var UploadedFile|null $avatar */
             $avatar = $dados['avatar'] ?? null;
 
             unset($dados['avatar']);
 
-            $endereco = isset($dados['endereco'])
-                ? Endereco::create($dados['endereco'])
-                : null;
+            $endereco = $this->enderecos->salvar(null, $dados['endereco'] ?? null);
 
             unset($dados['endereco']);
 
@@ -93,31 +91,28 @@ class FornecedorService
             }
 
             if (is_array($dados['endereco'] ?? null)) {
-                if ($fornecedor->endereco_id) {
-                    Endereco::findOrFail(
-                        $fornecedor->endereco_id
-                    )->update($dados['endereco']);
-                } else {
-                    $endereco = Endereco::create(
-                        $dados['endereco']
-                    );
-
-                    $fornecedor->update([
-                        'endereco_id' => $endereco->id,
-                    ]);
-                }
+                $endereco = $this->enderecos->salvar($fornecedor->endereco, $dados['endereco']);
+                $fornecedor->update(['endereco_id' => $endereco?->id]);
             }
 
             return $fornecedor->fresh(['endereco', 'categorias']);
         });
     }
 
-  
     public function deletar(string $id): array
     {
-        $fornecedor = Fornecedor::findOrFail($id);
+        DB::transaction(function () use ($id) {
+            $fornecedor = Fornecedor::query()->lockForUpdate()->findOrFail($id);
+            $produtos = $fornecedor->produtos()->withTrashed()->count();
 
-        $fornecedor->delete();
+            if ($produtos > 0) {
+                throw ValidationException::withMessages([
+                    'fornecedor' => ["Este fornecedor está vinculado a {$produtos} produto(s). Troque o fornecedor desses produtos antes de excluí-lo."],
+                ]);
+            }
+
+            $fornecedor->delete();
+        });
 
         return [
             'message' => 'Fornecedor removido com sucesso.',

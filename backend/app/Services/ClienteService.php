@@ -3,14 +3,15 @@
 namespace App\Services;
 
 use App\Models\Cliente;
-use App\Models\Endereco;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ClienteService
 {
     public function __construct(
-        private ClienteImagemService $clienteImagemService
+        private ClienteImagemService $clienteImagemService,
+        private EnderecoService $enderecos,
     ) {}
 
     public function listar()
@@ -26,14 +27,11 @@ class ClienteService
     {
         return DB::transaction(function () use ($dados) {
 
-            /** @var UploadedFile|null $avatar */
             $avatar = $dados['avatar'] ?? null;
 
             unset($dados['avatar']);
 
-            $endereco = isset($dados['endereco'])
-                ? Endereco::create($dados['endereco'])
-                : null;
+            $endereco = $this->enderecos->salvar(null, $dados['endereco'] ?? null);
 
             $cliente = Cliente::create([
                 'nome'        => $dados['nome'],
@@ -84,15 +82,8 @@ class ClienteService
             );
 
             if (is_array($dados['endereco'] ?? null)) {
-                $cliente->endereco_id
-                    ? Endereco::findOrFail(
-                        $cliente->endereco_id
-                    )->update($dados['endereco'])
-                    : $cliente->update([
-                        'endereco_id' => Endereco::create(
-                            $dados['endereco']
-                        )->id,
-                    ]);
+                $endereco = $this->enderecos->salvar($cliente->endereco, $dados['endereco']);
+                $cliente->update(['endereco_id' => $endereco?->id]);
             }
 
             if ($cliente->tipo === 'pf' && isset($dados['pf'])) {
@@ -120,8 +111,16 @@ class ClienteService
     public function deletar(string $id): array
     {
         DB::transaction(function () use ($id) {
-            $cliente = Cliente::findOrFail($id);
-            $cliente->orcamentos()->delete();
+            $cliente = Cliente::query()->lockForUpdate()->findOrFail($id);
+            $orcamentos = $cliente->orcamentos()->count();
+            $vendas = $cliente->vendas()->count();
+
+            if ($orcamentos + $vendas > 0) {
+                throw ValidationException::withMessages([
+                    'cliente' => ["Este cliente possui histórico ({$orcamentos} orçamento(s) e {$vendas} venda(s)) e não pode ser excluído."],
+                ]);
+            }
+
             $cliente->delete();
         });
 

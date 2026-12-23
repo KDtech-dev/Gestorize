@@ -45,6 +45,11 @@ class Cliente extends Model
         return $this->hasMany(Orcamento::class);
     }
 
+    public function vendas()
+    {
+        return $this->hasMany(Venda::class);
+    }
+
     public function dadosPf()
     {
         return $this->hasOne(ClientePf::class);

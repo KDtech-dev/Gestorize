@@ -5,12 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use App\Models\Concerns\BelongsToOrganization;
 
 class Produto extends Model
 {
-    use HasUuids, HasFactory, BelongsToOrganization;
+    use HasUuids, HasFactory, BelongsToOrganization, SoftDeletes;
 
     protected $fillable = [
         'nome',
@@ -76,6 +77,11 @@ class Produto extends Model
     {
         return $this->hasOne(ProdutoImagem::class)
             ->where('principal', true);
+    }
+
+    public function vendaItens()
+    {
+        return $this->hasMany(VendaItem::class);
     }
 
     public function orcamentoItens()

@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Models\Produto;
-use App\Models\ProdutoImagem;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ProdutoService
 {
@@ -91,12 +91,29 @@ class ProdutoService
 
     public function excluir(Produto $produto): void
     {
-        DB::transaction(function () use ($produto) {
-            $produto->imagens->each(function (ProdutoImagem $imagem) {
-                Storage::disk('public')->delete($imagem->caminho);
-            });
+        $caminhos = DB::transaction(function () use ($produto) {
+            $produto = Produto::query()->lockForUpdate()->findOrFail($produto->id);
+            $orcamentosAbertos = $produto->orcamentos()->whereIn('status', ['pendente', 'aprovado'])->count();
 
-            $produto->delete();
+            if ($orcamentosAbertos > 0) {
+                throw ValidationException::withMessages([
+                    'produto' => ["Este produto está em {$orcamentosAbertos} orçamento(s) em aberto. Remova-o desses orçamentos antes de excluí-lo."],
+                ]);
+            }
+
+            if ($produto->orcamentoItens()->exists() || $produto->vendaItens()->exists()) {
+                $produto->codigosBarras()->delete();
+                $produto->delete();
+
+                return [];
+            }
+
+            $caminhos = $produto->imagens->pluck('caminho')->filter()->all();
+            $produto->forceDelete();
+
+            return $caminhos;
         });
+
+        Storage::disk('public')->delete($caminhos);
     }
 }

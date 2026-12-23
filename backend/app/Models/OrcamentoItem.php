@@ -31,7 +31,7 @@ class OrcamentoItem extends Model
 
     public function produto()
     {
-        return $this->belongsTo(Produto::class);
+        return $this->belongsTo(Produto::class)->withTrashed();
     }
 
     public function orcamento()
