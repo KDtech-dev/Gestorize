@@ -18,7 +18,7 @@ use App\Http\Controllers\Api\VendaController;
 use App\Http\Controllers\Api\OrganizationController;
 use App\Http\Controllers\Api\EtiquetaController;
 
-Route::post('login', [AuthController::class, 'login']);
+Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('organizations')->middleware('global.admin')->group(function () {
