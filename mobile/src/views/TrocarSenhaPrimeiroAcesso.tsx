@@ -56,7 +56,7 @@ export default function TrocarSenhaPrimeiroAcesso({ navigation }: Props) {
         <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={[styles.icon, { backgroundColor: `${colors.primary}18` }]}><Text style={{ color: colors.primary, fontSize: 26 }}>🔒</Text></View>
           <Text style={[styles.title, { color: colors.text }]}>Crie sua senha pessoal</Text>
-          <Text style={[styles.description, { color: colors.muted }]}>Por segurança, a senha inicial do gestor só permite este primeiro acesso. Confirme-a e escolha uma nova senha para continuar.</Text>
+          <Text style={[styles.description, { color: colors.muted }]}>Por segurança, a senha que você recebeu só vale para este acesso. Confirme-a e escolha uma nova senha para continuar.</Text>
           {field('current_password', 'Senha inicial *', 'Digite a senha recebida')}
           {field('password', 'Nova senha *', 'Pelo menos 8 caracteres')}
           {field('password_confirmation', 'Confirme a nova senha *', 'Digite a nova senha novamente')}
