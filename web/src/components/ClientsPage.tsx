@@ -1,10 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
+import { formatCnpj, formatCpf } from '@/lib/documents';
 import { apiFetch } from '@/lib/api';
+import { usePagedList } from '@/lib/usePagedList';
+import { useSummary } from '@/lib/useSummary';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { UserAvatar } from '@/components/UserAvatar';
@@ -12,12 +15,6 @@ import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPa
 
 type Client = Record<string, any>;
 const PAGE_SIZE = 9;
-
-function unwrapList(payload: unknown): Client[] {
-  let current = payload as { data?: unknown };
-  for (let i = 0; i < 4 && current && !Array.isArray(current); i++) current = current.data as typeof current;
-  return Array.isArray(current) ? current as Client[] : [];
-}
 
 function clientType(client: Client) {
   return String(client.tipo ?? '').toLowerCase() === 'pj' ? 'Pessoa jurídica' : 'Pessoa física';
@@ -29,11 +26,7 @@ function clientIcon(client: Client) {
 
 function clientDocument(client: Client) {
   const business = String(client.tipo ?? '').toLowerCase() === 'pj';
-  const raw = String(business ? client.pj?.cnpj ?? '' : client.pf?.cpf ?? '');
-  const digits = raw.replace(/\D/g, '');
-  if (!business && digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  if (business && digits.length === 14) return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-  return raw || (business ? 'CNPJ não informado' : 'CPF não informado');
+  return business ? formatCnpj(client.pj?.cnpj) || 'CNPJ não informado' : formatCpf(client.pf?.cpf) || 'CPF não informado';
 }
 
 function ClientCard({ client, selected, onSelect, onEdit, onDelete }: { client: Client; selected: boolean; onSelect: () => void; onEdit: () => void; onDelete: () => void }) {
@@ -94,21 +87,12 @@ export function ClientsPage() {
   const router = useRouter();
   const { can } = useAuth();
   const { showToast } = useToast();
-  const [clients, setClients] = useState<Client[]>([]);
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  const reload = async () => setClients(unwrapList(await apiFetch<unknown>('/clientes')));
-  useEffect(() => {
-    apiFetch<unknown>('/clientes')
-      .then((payload) => setClients(unwrapList(payload)))
-      .catch((reason) => setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os clientes.'))
-      .finally(() => setLoading(false));
-  }, []);
+  const { items: pageItems, total, totalPages, loading, error, reload } = usePagedList<Client>('/clientes', { busca: search, tipo: type }, page, PAGE_SIZE, setPage);
+  const { summary, reload: reloadSummary } = useSummary();
 
   useEffect(() => {
     if (!can('clientes.criar')) return;
@@ -117,29 +101,14 @@ export function ClientsPage() {
     router.replace('/clientes/nova');
   }, [can, router]);
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase();
-    return clients.filter((client) => {
-      const matchesType = !type || String(client.tipo ?? 'pf').toLowerCase() === type;
-      const nested = [client.pf?.cpf, client.pf?.rg, client.pj?.cnpj, client.pj?.razao_social, client.pj?.nome_fantasia].filter(Boolean).join(' ');
-      const matchesSearch = !term || [client.nome, client.email, client.telefone, nested].some((value) => String(value ?? '').toLocaleLowerCase().includes(term));
-      return matchesType && matchesSearch;
-    });
-  }, [clients, search, type]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  const physical = clients.filter((client) => String(client.tipo ?? '').toLowerCase() !== 'pj').length;
-  const business = clients.length - physical;
-
   async function deleteClient(client: Client) {
     if (!window.confirm(`Excluir ${String(client.nome ?? 'este cliente')}? Essa ação não pode ser desfeita.`)) return;
     try {
       await apiFetch(`/clientes/${client.id}`, { method: 'DELETE' });
       if (selectedId === client.id) setSelectedId(null);
       showToast('Cliente excluído com sucesso.', 'success');
-      try { await reload(); }
-      catch { showToast('Cliente excluído, mas não foi possível atualizar a listagem.', 'warning'); }
+      reload();
+      reloadSummary();
     } catch (reason) {
       showToast(reason instanceof Error ? reason.message : 'Não foi possível excluir o cliente.', 'error');
     }
@@ -154,16 +123,16 @@ export function ClientsPage() {
     <EntityPageHeading eyebrow="RELACIONAMENTO" icon="mdi:account-group-outline" title="Clientes" description="Consulte e organize as pessoas físicas e jurídicas da sua organização." createLabel="Novo cliente" canCreate={can('clientes.criar')} onCreate={() => router.push('/clientes/nova')} />
 
     <section className="client-summary-grid" aria-label="Resumo de clientes">
-      <EntitySummaryCard label="Total de clientes" value={loading ? '—' : clients.length} icon="mdi:account-group-outline" color="#005CE4" />
-      <EntitySummaryCard label="Pessoas físicas" value={loading ? '—' : physical} icon="mdi:account-outline" color="#0f9f73" />
-      <EntitySummaryCard label="Pessoas jurídicas" value={loading ? '—' : business} icon="mdi:domain" color="#8b5cf6" />
+      <EntitySummaryCard label="Total de clientes" value={summary?.clientes ?? '—'} icon="mdi:account-group-outline" color="#005CE4" />
+      <EntitySummaryCard label="Pessoas físicas" value={summary?.clientes_pf ?? '—'} icon="mdi:account-outline" color="#0f9f73" />
+      <EntitySummaryCard label="Pessoas jurídicas" value={summary?.clientes_pj ?? '—'} icon="mdi:domain" color="#8b5cf6" />
     </section>
 
     <section className="client-directory">
-      <ClientFilters search={search} type={type} count={filtered.length} onSearch={(value) => changeFilter(value, setSearch)} onType={(value) => changeFilter(value, setType)} />
+      <ClientFilters search={search} type={type} count={total} onSearch={(value) => changeFilter(value, setSearch)} onType={(value) => changeFilter(value, setType)} />
       {error && <div className="inline-error">{error}</div>}
       {loading ? <div className="table-loading"><span className="spinner" />Carregando clientes…</div> : pageItems.length ? <div className="client-card-grid">{pageItems.map((client) => <ClientCard key={String(client.id)} client={client} selected={selectedId === client.id} onSelect={() => setSelectedId(selectedId === client.id ? null : String(client.id))} onEdit={() => router.push(`/clientes/nova?id=${encodeURIComponent(String(client.id))}`)} onDelete={() => void deleteClient(client)} />)}</div> : <div className="empty-state compact"><span className="empty-icon"><Icon icon="mdi:account-search-outline" /></span><h2>{search || type ? 'Nenhum cliente encontrado' : 'Ainda não há clientes'}</h2><p>{search || type ? 'Ajuste os filtros para ver outros cadastros.' : 'Cadastre o primeiro cliente para começar.'}</p></div>}
-      {!loading && <EntityPagination noun="clientes" page={currentPage} totalPages={totalPages} total={filtered.length} from={(currentPage - 1) * PAGE_SIZE + 1} to={Math.min(currentPage * PAGE_SIZE, filtered.length)} onChange={setPage} />}
+      {!loading && <EntityPagination noun="clientes" page={page} totalPages={totalPages} total={total} from={(page - 1) * PAGE_SIZE + 1} to={Math.min(page * PAGE_SIZE, total)} onChange={setPage} />}
     </section>
   </div>;
 }

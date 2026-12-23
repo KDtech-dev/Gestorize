@@ -9,7 +9,7 @@ Sistema de gestão para micro e pequenas empresas, com uma API Laravel compartil
 - **Mobile (`mobile/`)**: React Native 0.88, Expo 58 e TypeScript.
 - **Banco de dados**: MySQL. As aplicações web e mobile usam a mesma API e os mesmos registros.
 
-Cada aplicação tem seu próprio guia de configuração: [API/backend](backend/README.md), [web](web/README.md) e [mobile](mobile/README.md).
+Cada aplicação tem seu próprio guia de configuração: [API/backend](backend/README.md), [web](web/README.md) e [mobile](mobile/README.md). O procedimento de publicação, backup e restauração está em [docs/publicacao.md](docs/publicacao.md).
 
 ## Funcionalidades do sistema
 
@@ -87,7 +87,7 @@ composer install
 cp .env.example .env
 ```
 
-Configure `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` no arquivo `.env`. Crie o banco de dados no MySQL e então execute:
+Configure `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e `DB_PASSWORD` no arquivo `.env`. Defina também `DEMO_DEFAULT_PASSWORD`, com pelo menos 12 caracteres: sem ela, `--seed` para no cadastro dos usuários de demonstração. Crie o banco de dados no MySQL e então execute:
 
 ```bash
 php artisan key:generate
@@ -102,11 +102,13 @@ Com o servidor local em execução, consulte a [documentação da API](http://lo
 
 O seeder principal cria permissões, papéis, usuários e dados demonstrativos, incluindo vendas feitas por mais de um usuário. Papéis, permissões, categorias e unidades de medida são globais e compartilhados entre organizações; os usuários e registros operacionais demonstrativos são associados à organização padrão. As credenciais de demonstração são:
 
-| Papel | E-mail | Senha |
-|---|---|---|
-| Administrador | `teste@email.com` | `123456` |
-| Gestor | `gestor@example.com` | `123456` |
-| Funcionário | `funcionario@example.com` | `123456` |
+| Papel | E-mail |
+|---|---|
+| Administrador | `teste@email.com` |
+| Gestor | `gestor@example.com` |
+| Funcionário | `funcionario@example.com` |
+
+A senha inicial de todas é o valor de `DEMO_DEFAULT_PASSWORD`, e o sistema pede a troca no primeiro acesso.
 
 Essas credenciais são somente para desenvolvimento. Não as utilize em produção.
 
@@ -116,7 +118,7 @@ Em outro terminal:
 
 ```bash
 cd web
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
@@ -141,7 +143,7 @@ Em outro terminal:
 
 ```bash
 cd mobile
-npm install
+npm ci
 cp .env.example .env
 ```
 

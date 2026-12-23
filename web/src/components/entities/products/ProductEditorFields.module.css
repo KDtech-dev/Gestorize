@@ -55,3 +55,5 @@
 @media(max-width:1100px){.commercialGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1100px){.sections{grid-template-columns:minmax(0,1fr);gap:14px}.gallerySlot,.primarySection,.commercialSection,.classificationSection,.datesSection{grid-column:1/-1}}
 @media(max-width:600px){.section{padding:17px;border-radius:13px}.sectionHeading{gap:10px;margin-bottom:16px}.sectionHeading h3{font-size:20px}.sectionHeading p{margin-top:4px;font-size:15px}.fieldGrid{grid-template-columns:minmax(0,1fr);gap:15px}.wide{grid-column:auto}.categoryField{grid-template-columns:minmax(0,1fr)}.categoryToggle{justify-self:start;min-height:48px;padding:0 16px;font-size:16px}.error{font-size:14px}.hint{font-size:13px}.categoryCreate button{font-size:14px}}
+
+.stockButton{min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;border:1px solid var(--primary);border-radius:10px;background:transparent;color:var(--primary);font:700 15px 'DM Sans',Arial,sans-serif;cursor:pointer}

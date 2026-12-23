@@ -1,5 +1,6 @@
 'use client';
 
+import { newUuid } from '@/lib/uuid';
 import { Icon } from '@iconify/react';
 import { UserAvatar } from '@/components/UserAvatar';
 import styles from './ProductGallery.module.css';
@@ -29,7 +30,7 @@ export function ProductGallery({ name, images, onChange, onError }: Props) {
       return;
     }
     const added = selected.map((file) => ({
-      id: `new-${crypto.randomUUID()}`,
+      id: `new-${newUuid()}`,
       url: URL.createObjectURL(file),
       principal: false,
       file,

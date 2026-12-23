@@ -82,6 +82,55 @@ class VendaDescontoTest extends TestCase
         $this->assertSame(48, (int) $this->produto->fresh()->estoque);
     }
 
+    private function permitirDescontoAoFuncionario(): User
+    {
+        $user = $this->entrarComo('funcionario');
+        $user->givePermissionTo('vendas.desconto');
+
+        return $user;
+    }
+
+    public function test_funcionario_com_permissao_aplica_ate_dez_por_cento(): void
+    {
+        $this->permitirDescontoAoFuncionario();
+
+        $this->vender(2.40)->assertCreated();
+
+        $this->assertEquals(21.6, (float) Venda::first()->valor_total);
+    }
+
+    public function test_funcionario_com_permissao_nao_passa_de_dez_por_cento(): void
+    {
+        $this->permitirDescontoAoFuncionario();
+
+        $this->vender(2.41)->assertUnprocessable()
+            ->assertJsonPath('errors.desconto.0', 'Seu perfil permite desconto de até 10% (R$ 2,40 nesta venda).');
+
+        $this->assertSame(0, Venda::count());
+        $this->assertSame(50, (int) $this->produto->fresh()->estoque);
+    }
+
+    public function test_gestor_passa_de_dez_por_cento(): void
+    {
+        $this->entrarComo('gestor');
+
+        $this->vender(24)->assertCreated();
+
+        $this->assertEquals(0.0, (float) Venda::first()->valor_total);
+    }
+
+    public function test_perfil_informa_o_desconto_maximo(): void
+    {
+        $this->entrarComo('funcionario');
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.desconto_maximo_percentual', 0);
+
+        $this->permitirDescontoAoFuncionario();
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.desconto_maximo_percentual', 10);
+
+        $this->entrarComo('gestor');
+        $this->getJson('/api/me')->assertOk()->assertJsonPath('data.desconto_maximo_percentual', 100);
+    }
+
     public function test_permissao_de_desconto_aparece_no_gerenciamento_de_acessos(): void
     {
         $this->entrarComo('gestor');

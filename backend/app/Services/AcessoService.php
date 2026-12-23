@@ -8,10 +8,13 @@ use App\Models\Role;
 use App\Models\User;
 use App\Exceptions\DomainException;
 use App\Http\Resources\PermissionResource;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class AcessoService
 {
+    public function __construct(private AutoridadeService $autoridade, private AuditoriaService $auditoria) {}
+
     public function listarPapeis()
     {
         return Role::with('permissions:id,name')->get();
@@ -48,7 +51,10 @@ class AcessoService
             );
         }
 
+        $antes = $role->permissions->pluck('name')->sort()->values()->all();
         $role->syncPermissions($permissoes);
+        $depois = $role->load('permissions:id,name')->permissions->pluck('name')->sort()->values()->all();
+        $this->auditoria->acesso($role, ['permissoes' => $antes], ['permissoes' => $depois]);
 
         return $role->load('permissions:id,name');
     }
@@ -58,16 +64,15 @@ class AcessoService
         array $permissoes
     ): User {
         $user = User::findOrFail($userId);
-        if (! $user->hasRole(RoleEnum::GESTOR->value) && in_array('vendas.estornar', $permissoes, true)) {
-            throw new DomainException(
-                'A permissão de estorno de vendas só pode ser atribuída a um gestor.',
-                Response::HTTP_FORBIDDEN
-            );
-        }
+        $this->autoridade->garantirGestaoDe(Auth::user(), $user);
+        $this->autoridade->garantirConcessao(Auth::user(), $user, $permissoes);
+
         $permissoesDoPapel = $user->getPermissionsViaRoles()->pluck('name')->all();
         $permissoesExtras = array_values(array_diff($permissoes, $permissoesDoPapel));
 
+        $antes = AuditoriaService::retratoDeAcesso($user);
         $user->syncPermissions($permissoesExtras);
+        $this->auditoria->acesso($user, $antes, AuditoriaService::retratoDeAcesso($user));
 
         return $user;
     }

@@ -13,7 +13,7 @@ Leia também o [README principal](../README.md), o [guia do backend](../backend/
 
 ```bash
 cd web
-npm install
+npm ci
 cp .env.example .env.local
 ```
 
@@ -24,7 +24,7 @@ BACKEND_API_URL=http://127.0.0.1:8000/api
 COOKIE_SECURE=false
 ```
 
-`BACKEND_API_URL` é usado pelo proxy server-side do Next. O navegador chama `/api/proxy`; o proxy encaminha as requisições ao Laravel e adiciona o token de sessão sem expô-lo ao JavaScript do navegador. Em produção, use HTTPS e configure `COOKIE_SECURE=true`.
+`BACKEND_API_URL` é usado pelo proxy server-side do Next. O navegador chama `/api/proxy`; o proxy encaminha as requisições ao Laravel e adiciona o token de sessão sem expô-lo ao JavaScript do navegador. Em produção, use HTTPS e configure `COOKIE_SECURE=true` e `CLIENT_IP_HEADER`, descrito em `docs/publicacao.md`.
 
 ## Desenvolvimento e comandos
 
@@ -38,6 +38,8 @@ Acesse `http://localhost:3000`. Os outros comandos disponíveis em `package.json
 npm run build
 npm run start
 npm run typecheck
+npm run lint
+npm test
 ```
 
 ## Recursos

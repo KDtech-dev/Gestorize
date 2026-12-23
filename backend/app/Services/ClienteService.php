@@ -3,37 +3,44 @@
 namespace App\Services;
 
 use App\Models\Cliente;
-use App\Models\Endereco;
+use App\Support\Listagem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ClienteService
 {
     public function __construct(
-        private ClienteImagemService $clienteImagemService
+        private AvatarService $avatar,
+        private EnderecoService $enderecos,
     ) {}
 
-    public function listar()
+    public function listar(array $filtros = [])
     {
-        return Cliente::with([
-            'endereco',
-            'dadosPf',
-            'dadosPj',
-        ])->get();
+        $consulta = Cliente::with(['endereco', 'dadosPf', 'dadosPj'])
+            ->when($filtros['tipo'] ?? null, fn ($query, $tipo) => $query->where('tipo', $tipo))
+            ->orderBy('nome')
+            ->orderBy('id');
+
+        Listagem::buscar(
+            $consulta,
+            $filtros['busca'] ?? null,
+            ['nome', 'email', 'telefone', 'dadosPj.razao_social', 'dadosPj.nome_fantasia'],
+            ['telefone', 'dadosPf.cpf', 'dadosPf.rg', 'dadosPj.cnpj'],
+        );
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function criar(array $dados): Cliente
     {
         return DB::transaction(function () use ($dados) {
 
-            /** @var UploadedFile|null $avatar */
             $avatar = $dados['avatar'] ?? null;
 
             unset($dados['avatar']);
 
-            $endereco = isset($dados['endereco'])
-                ? Endereco::create($dados['endereco'])
-                : null;
+            $endereco = $this->enderecos->salvar(null, $dados['endereco'] ?? null);
 
             $cliente = Cliente::create([
                 'nome'        => $dados['nome'],
@@ -48,10 +55,7 @@ class ClienteService
                 : $cliente->dadosPj()->create($dados['pj']);
 
             if ($avatar instanceof UploadedFile) {
-                $this->clienteImagemService->salvar(
-                    $cliente->id,
-                    $avatar
-                );
+                $this->avatar->salvar($cliente, $avatar, 'clientes');
             }
 
             return $cliente->load([
@@ -84,15 +88,8 @@ class ClienteService
             );
 
             if (is_array($dados['endereco'] ?? null)) {
-                $cliente->endereco_id
-                    ? Endereco::findOrFail(
-                        $cliente->endereco_id
-                    )->update($dados['endereco'])
-                    : $cliente->update([
-                        'endereco_id' => Endereco::create(
-                            $dados['endereco']
-                        )->id,
-                    ]);
+                $endereco = $this->enderecos->salvar($cliente->endereco, $dados['endereco']);
+                $cliente->update(['endereco_id' => $endereco?->id]);
             }
 
             if ($cliente->tipo === 'pf' && isset($dados['pf'])) {
@@ -120,8 +117,16 @@ class ClienteService
     public function deletar(string $id): array
     {
         DB::transaction(function () use ($id) {
-            $cliente = Cliente::findOrFail($id);
-            $cliente->orcamentos()->delete();
+            $cliente = Cliente::query()->lockForUpdate()->findOrFail($id);
+            $orcamentos = $cliente->orcamentos()->count();
+            $vendas = $cliente->vendas()->count();
+
+            if ($orcamentos + $vendas > 0) {
+                throw ValidationException::withMessages([
+                    'cliente' => ["Este cliente possui histórico ({$orcamentos} orçamento(s) e {$vendas} venda(s)) e não pode ser excluído."],
+                ]);
+            }
+
             $cliente->delete();
         });
 

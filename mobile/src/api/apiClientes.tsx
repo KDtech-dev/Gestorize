@@ -3,8 +3,8 @@ import { ArrayResponseType, ClienteType, ResponseType } from "@context/types";
 import { clienteSchema } from "@schemas/ClienteSchema";
 import { z } from "zod";
 
-const getClientes = async (): Promise<ArrayResponseType<ClienteType>> => {
-    const response = await getAxios().get("/clientes");
+const getClientes = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<ClienteType>> => {
+    const response = await getAxios().get("/clientes", { params: parametros });
 
     return response.data;
 };
@@ -18,7 +18,7 @@ const getCliente = async (
 };
 
 const createCliente = async (
-    data: z.infer<typeof clienteSchema>
+    data: z.input<typeof clienteSchema>
 ): Promise<ResponseType<ClienteType>> => {
     const response = await getAxios().post("/clientes", data);
 
@@ -27,7 +27,7 @@ const createCliente = async (
 
 const updateCliente = async (
     id: string,
-    data: Partial<z.infer<typeof clienteSchema>>
+    data: Partial<z.input<typeof clienteSchema>>
 ): Promise<ResponseType<ClienteType>> => {
     const response = await getAxios().put(`/clientes/${id}`, data);
 

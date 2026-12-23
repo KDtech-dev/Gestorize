@@ -1,3 +1,4 @@
+import { formatarMoeda as moeda } from '@utils/moeda';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   Image,
@@ -17,7 +18,7 @@ import type { RouteProp } from '@react-navigation/native';
 import Nav from '@components/utilities/Nav';
 import Button from '@components/botoes/Button';
 import { getProdutos } from '@api/apiProdutos';
-import { FormaPagamento, getProdutoPorCodigo, getVendas, registrarVenda, VendaType } from '@api/apiVendas';
+import { FormaPagamento, getMinhasVendas, getProdutoPorCodigo, getVendas, registrarVenda, VendaType } from '@api/apiVendas';
 import { OrcamentoType, ProdutoType, RootStackParamList } from '@context/types';
 import { ClienteType } from '@context/types';
 import OrcamentoProdutoPicker from '@components/orcamentos/OrcamentoProdutoPicker';
@@ -29,10 +30,13 @@ import { useAuth } from '@context/AuthContext';
 import { can, canSell } from '@utils/permissions';
 import Toast from 'react-native-toast-message';
 import * as Print from 'expo-print';
+import { randomUUID } from 'expo-crypto';
+import CampoQuantidade from '@components/CampoQuantidade';
+import { adicionarAoCarrinho, CarrinhoItem, definirQuantidade } from '@utils/carrinho';
+import { calcularDesconto } from '@utils/desconto';
+import { exibirQuantidade, linhasComprovante } from '@utils/quantidade';
 import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 
-type CarrinhoItem = { produto: ProdutoType; quantidade: number; precoUnitario?: number };
-const moeda = (valor: number | string | null | undefined) => Number(valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const lerDesconto = (valor: string, percentual: boolean) => percentual
   ? Number(valor.replace(',', '.')) || 0
   : (Number(valor.replace(/\D/g, '')) || 0) / 100;
@@ -54,9 +58,11 @@ export default function NovaVenda() {
   const corAcao = isDark ? '#2563EB' : colors.primary;
   const { user } = useAuth();
   const podeCriar = canSell(user);
+  const podeVerVendas = can(user, 'vendas.ver');
   const podeVerClientes = can(user, 'clientes.ver');
   const podeVerOrcamentos = can(user, 'orcamentos.ver');
   const podeDarDesconto = can(user, 'vendas.desconto');
+  const descontoMaximo = user?.desconto_maximo_percentual ?? 100;
   const [produtos, setProdutos] = useState<ProdutoType[]>([]);
   const [orcamentos, setOrcamentos] = useState<OrcamentoType[]>([]);
   const [carrinho, setCarrinho] = useState<CarrinhoItem[]>([]);
@@ -77,12 +83,13 @@ export default function NovaVenda() {
   const [vendaConcluida, setVendaConcluida] = useState<VendaType | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const processandoScan = useRef(false);
+  const chaveVenda = useRef(randomUUID());
 
   const carregar = useCallback(async () => {
     setCarregandoProdutos(true);
     const [produtosResult, orcamentosResult] = await Promise.allSettled([
       podeCriar ? getProdutos() : Promise.resolve(null),
-      podeVerOrcamentos ? getOrcamentos() : Promise.resolve(null),
+      podeVerOrcamentos ? getOrcamentos({ vendavel: 1 }) : Promise.resolve(null),
     ]);
 
     let produtosCarregados: ProdutoType[] = [];
@@ -104,7 +111,7 @@ export default function NovaVenda() {
     }
     setCarregandoProdutos(false);
     if (orcamentosResult.status === 'fulfilled' && orcamentosResult.value) {
-      orcamentosCarregados = (orcamentosResult.value.data ?? []).filter((orcamento) => orcamento.status === 'aprovado');
+      orcamentosCarregados = orcamentosResult.value.data ?? [];
       setOrcamentos(orcamentosCarregados);
     } else if (orcamentosResult.status === 'rejected') {
       setOrcamentos([]);
@@ -117,7 +124,7 @@ export default function NovaVenda() {
     void carregar().then(async ({ produtos: carregados, orcamentos: orcamentosAprovados }) => {
       const vendaId = route.params?.retomarVendaId;
       if (!ativo || !vendaId) return;
-      const historico = await getVendas();
+      const historico = await (podeVerVendas ? getVendas : getMinhasVendas)({ id: vendaId });
       const venda = (historico.data ?? []).find((item) => item.id === vendaId && item.status === 'estornada');
       if (!venda) throw new Error('A venda estornada não foi encontrada para recuperar o carrinho.');
       const linhas = (venda.itens ?? []).map((item) => {
@@ -137,11 +144,16 @@ export default function NovaVenda() {
       navigation.setParams({ retomarVendaId: undefined });
     }).catch((error: any) => Toast.show({ type: 'error', text1: 'Não foi possível recuperar a venda', text2: error?.response?.data?.message ?? error?.message ?? 'Tente novamente.' }));
     return () => { ativo = false; };
-  }, [carregar, navigation, route.params?.retomarVendaId]));
+  }, [carregar, navigation, podeVerVendas, route.params?.retomarVendaId]));
 
   const subtotal = carrinho.reduce((soma, item) => soma + Number(item.precoUnitario ?? item.produto.preco_venda ?? 0) * item.quantidade, 0);
   const descontoInformado = podeDarDesconto ? Math.max(0, lerDesconto(desconto, descontoPercentual)) : 0;
-  const descontoAplicado = Math.min(subtotal, descontoPercentual ? subtotal * Math.min(descontoInformado, 100) / 100 : descontoInformado);
+  const descontoAplicado = calcularDesconto(
+    carrinho.map((item) => ({ preco: Number(item.precoUnitario ?? item.produto.preco_venda ?? 0), quantidade: item.quantidade })),
+    descontoPercentual,
+    descontoInformado,
+    descontoMaximo,
+  );
   const total = subtotal - descontoAplicado;
   const logoOrganizacaoValor = user?.organization?.settings?.logo_url ?? user?.organization?.settings?.logo;
   const logoOrganizacao = typeof logoOrganizacaoValor === 'string' && /^(https?:\/\/|data:image\/)/i.test(logoOrganizacaoValor) ? logoOrganizacaoValor : null;
@@ -153,14 +165,7 @@ export default function NovaVenda() {
       Toast.show({ type: 'info', text1: 'Produto sem estoque disponível.' });
       return;
     }
-    setCarrinho((atual) => {
-      const existente = atual.find((item) => item.produto.id === produto.id);
-      if (existente) {
-        if (existente.quantidade >= Number(produto.estoque)) return atual;
-        return atual.map((item) => item.produto.id === produto.id ? { ...item, quantidade: item.quantidade + 1 } : item);
-      }
-      return [...atual, { produto, quantidade: 1 }];
-    });
+    setCarrinho((atual) => adicionarAoCarrinho(atual, produto));
   };
 
   const lerCodigo = async (valor = codigo) => {
@@ -215,8 +220,9 @@ export default function NovaVenda() {
       const resposta = await registrarVenda(
         carrinho.map(({ produto, quantidade }) => ({ produto_id: produto.id, quantidade })),
         clienteSelecionado?.id ?? orcamentoSelecionado?.cliente_id,
-        { orcamentoId: orcamentoSelecionado?.id, formaPagamento, desconto: descontoAplicado },
+        { orcamentoId: orcamentoSelecionado?.id, formaPagamento, desconto: descontoAplicado, chave: chaveVenda.current },
       );
+      chaveVenda.current = randomUUID();
       setVendaConcluida(resposta.data);
       Toast.show({ type: 'success', text1: 'Venda registrada', text2: 'O estoque foi atualizado.' });
       setCarrinho([]);
@@ -226,6 +232,7 @@ export default function NovaVenda() {
       setFormaPagamento('pix');
       await carregar();
     } catch (error: any) {
+      if (error?.response?.status === 409) chaveVenda.current = randomUUID();
       const mensagem = error?.response?.data?.errors?.itens?.[0] ?? error?.response?.data?.message ?? 'Não foi possível concluir a venda.';
       Toast.show({ type: 'error', text1: 'Erro ao registrar venda', text2: mensagem });
     } finally {
@@ -254,7 +261,6 @@ export default function NovaVenda() {
     try {
       await shareSaleReceipt(html, vendaConcluida.id);
     } catch (error: any) {
-      console.error('Erro ao gerar ou compartilhar o comprovante:', error);
       Toast.show({
         type: 'error',
         text1: 'Não foi possível compartilhar o comprovante',
@@ -283,15 +289,9 @@ export default function NovaVenda() {
     setSeletorClientesVisivel(true);
   };
 
-  const atualizarQuantidade = (produtoId: string, delta: number) => {
+  const atualizarQuantidade = (produtoId: string, quantidade: number) => {
     if (orcamentoSelecionado) setOrcamentoSelecionado(null);
-    setCarrinho((atual) => atual.flatMap((item) => {
-      if (item.produto.id !== produtoId) return [item];
-      const quantidade = item.quantidade + delta;
-      if (quantidade <= 0) return [];
-      if (quantidade > Number(item.produto.estoque)) return [item];
-      return [{ ...item, quantidade }];
-    }));
+    setCarrinho((atual) => definirQuantidade(atual, produtoId, quantidade));
   };
 
   const selecionarModoDesconto = (percentual: boolean) => {
@@ -371,11 +371,11 @@ export default function NovaVenda() {
               <View key={produto.id} style={[styles.cartRow, { borderColor: colors.border }]}>
                 <View style={styles.productCopy}>
                   <Text style={[styles.productName, { color: colors.text }]}>{produto.nome}</Text>
-                  <Text style={[styles.hint, { color: colors.muted }]}>{moeda(carrinho.find((item) => item.produto.id === produto.id)?.precoUnitario ?? produto.preco_venda)} cada · estoque {produto.estoque}</Text>
+                  <Text style={[styles.hint, { color: colors.muted }]}>{moeda(carrinho.find((item) => item.produto.id === produto.id)?.precoUnitario ?? produto.preco_venda)} cada · estoque {exibirQuantidade(produto.estoque)}</Text>
                 </View>
-                <Pressable onPress={() => atualizarQuantidade(produto.id, -1)}><MaterialCommunityIcons name="minus-circle-outline" size={25} color={colors.primary} /></Pressable>
-                <Text style={[styles.quantity, { color: colors.text }]}>{quantidade}</Text>
-                <Pressable onPress={() => atualizarQuantidade(produto.id, 1)}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.primary} /></Pressable>
+                <Pressable onPress={() => atualizarQuantidade(produto.id, quantidade - 1)} accessibilityRole="button" accessibilityLabel={`Diminuir quantidade de ${produto.nome}`} hitSlop={8}><MaterialCommunityIcons name="minus-circle-outline" size={25} color={colors.primary} /></Pressable>
+                <CampoQuantidade rotulo={`Quantidade de ${produto.nome}`} valor={quantidade} maximo={Number(produto.estoque)} permiteFracao={Boolean(produto.unidade_medida_permite_fracao)} onChange={(valor) => atualizarQuantidade(produto.id, valor)} />
+                <Pressable onPress={() => atualizarQuantidade(produto.id, quantidade + 1)} accessibilityRole="button" accessibilityLabel={`Aumentar quantidade de ${produto.nome}`} hitSlop={8}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.primary} /></Pressable>
               </View>
             ))}
             {podeDarDesconto && (
@@ -392,7 +392,7 @@ export default function NovaVenda() {
                 </View>
               </View>
               <TextInput value={desconto} onChangeText={(valor) => setDesconto(formatarDesconto(valor, descontoPercentual))} keyboardType="decimal-pad" placeholder={descontoPercentual ? 'Informe o percentual' : 'R$ 0,00'} placeholderTextColor={colors.muted} style={[styles.discountInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
-              <Text style={[styles.hint, { color: colors.muted }]}>Desconto aplicado: {moeda(descontoAplicado)}</Text>
+              <Text style={[styles.hint, { color: colors.muted }]}>Desconto aplicado: {moeda(descontoAplicado)}{descontoMaximo < 100 ? ` · Limite do seu perfil: ${descontoMaximo}%` : ''}</Text>
               </>
             )}
             <Text style={[styles.paymentLabel, { color: colors.text }]}>Forma de pagamento</Text>
@@ -412,8 +412,8 @@ export default function NovaVenda() {
           <Text style={[styles.hint, { color: colors.muted, textAlign: 'center' }]}>Venda {vendaConcluida?.id.slice(0, 8)} · {moeda(vendaConcluida?.valor_total)}</Text>
           <ScrollView style={{ maxHeight: 220, alignSelf: 'stretch' }}>
             {logoOrganizacao ? <Image source={{ uri: logoOrganizacao }} accessibilityLabel="Logo da organização" resizeMode="contain" style={styles.receiptLogo} /> : null}
-            <Text style={[styles.hint, { color: colors.muted, textAlign: 'left' }]}>{user?.organization?.name ?? user?.organization_name ?? 'Loja'} · {new Date(vendaConcluida?.vendido_em ?? Date.now()).toLocaleString('pt-BR')}</Text>
-            {vendaConcluida?.itens?.flatMap((item) => Array.from({ length: Math.max(1, Number(item.quantidade)) }, (_, index) => <View key={`${item.id}-${index}`} style={[styles.receiptRow, { borderColor: colors.border }]}><Text style={[styles.hint, { color: colors.text, flex: 1 }]}>{item.produto_nome}</Text><Text style={[styles.hint, { color: colors.text }]}>{moeda(item.preco_unitario)}</Text></View>))}
+            <Text style={[styles.hint, { color: colors.muted, textAlign: 'left' }]}>{user?.organization?.name ?? user?.organization_name ?? 'Loja'} · {vendaConcluida ? new Date(vendaConcluida.vendido_em).toLocaleString('pt-BR') : ''}</Text>
+            {linhasComprovante(vendaConcluida?.itens).map((linha) => <View key={linha.chave} style={[styles.receiptRow, { borderColor: colors.border }]}><Text style={[styles.hint, { color: colors.text, flex: 1 }]}>{linha.descricao}</Text><Text style={[styles.hint, { color: colors.text }]}>{moeda(linha.valor)}</Text></View>)}
             <View style={[styles.receiptRow, { borderColor: colors.border }]}><Text style={[styles.hint, { color: colors.text }]}>Desconto</Text><Text style={[styles.hint, { color: colors.text }]}>{moeda(vendaConcluida?.desconto)}</Text></View>
             <View style={[styles.receiptRow, { borderColor: colors.border }]}><Text style={[styles.productName, { color: colors.text }]}>Total</Text><Text style={[styles.productName, { color: colors.text }]}>{moeda(vendaConcluida?.valor_total)}</Text></View>
             <Text style={[styles.hint, { color: colors.text, textAlign: 'left', marginTop: 6 }]}>Pagamento: {({ pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito' } as Record<string, string>)[vendaConcluida?.forma_pagamento ?? ''] ?? '—'}</Text>
@@ -502,7 +502,7 @@ const styles = StyleSheet.create({
   cartRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth },
   productCopy: { flex: 1, gap: 3 },
   productName: { fontSize: 15, fontWeight: '700' },
-  quantity: { minWidth: 24, textAlign: 'center', fontWeight: '800' },
+
   price: { fontWeight: '900', fontSize: 16 },
   totalLabel: { fontSize: 15, fontWeight: '800' },
   discountHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 8 },

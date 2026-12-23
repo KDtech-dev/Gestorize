@@ -93,6 +93,8 @@ export default function Selector({
                                     activeOpacity={0.7}
                                     style={styles.addButton}
                                     onPress={adicionar}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Adicionar"
                                 >
                                     <Ionicons
                                         name="add"

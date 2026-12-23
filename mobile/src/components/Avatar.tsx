@@ -178,6 +178,8 @@ const Avatar = ({
                 <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={removerImagem}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remover foto"
                     style={[
                         styles.remove,
                         {
@@ -203,6 +205,8 @@ const Avatar = ({
             <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={handlePress}
+                accessibilityRole="button"
+                accessibilityLabel={imagem ? 'Foto do cadastro' : 'Adicionar foto'}
                 style={[
                     styles.container,
                     {
@@ -236,6 +240,8 @@ const Avatar = ({
 
                         <TouchableOpacity
                             style={styles.closeButton}
+                            accessibilityRole="button"
+                            accessibilityLabel="Fechar imagem"
                             onPress={() =>
                                 setImagemExpandida(false)
                             }

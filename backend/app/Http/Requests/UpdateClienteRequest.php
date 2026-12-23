@@ -3,12 +3,17 @@
 namespace App\Http\Requests;
 
 use App\Models\Cliente;
+use App\Http\Requests\Concerns\ValidaEndereco;
+use App\Rules\Documento;
+use App\Rules\DocumentoUnico;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Override;
 
 class UpdateClienteRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return $this->user()?->can('clientes.editar') ?? false;
@@ -30,7 +35,7 @@ class UpdateClienteRequest extends FormRequest
         }
 
         if (isset($data['pj']['cnpj'])) {
-            $data['pj']['cnpj'] = preg_replace('/\D/', '', $data['pj']['cnpj']);
+            $data['pj']['cnpj'] = Documento::limpar($data['pj']['cnpj']);
         }
 
         if (isset($data['pj']['cpf_responsavel'])) {
@@ -95,6 +100,7 @@ class UpdateClienteRequest extends FormRequest
 
 
         return [
+            ...$this->regrasEndereco(),
 
 
             'nome' => ['sometimes', 'string', 'max:255',],
@@ -109,14 +115,6 @@ class UpdateClienteRequest extends FormRequest
             'telefone' => ['sometimes', 'nullable', 'string', 'max:20',],
             'imagem' => ['sometimes', 'nullable', 'string', 'max:500',],
 
-            'endereco' => ['sometimes', 'nullable', 'array',],
-            'endereco.cep' => ['sometimes', 'string', 'size:8',],
-            'endereco.logradouro' => ['sometimes', 'string', 'max:255',],
-            'endereco.numero' => ['sometimes', 'string', 'max:20',],
-            'endereco.complemento' => ['sometimes', 'nullable', 'string', 'max:100',],
-            'endereco.bairro' => ['sometimes', 'string', 'max:100',],
-            'endereco.cidade' => ['sometimes', 'string', 'max:100',],
-            'endereco.estado' => ['sometimes', 'string', 'size:2',],
 
             'pf' => ['sometimes', 'array',],
             'pf.genero' => ['nullable', 'string', Rule::in(['masculino', 'feminino', 'outro',]),],
@@ -125,7 +123,8 @@ class UpdateClienteRequest extends FormRequest
                 'sometimes',
                 'string',
                 'size:11',
-                Rule::unique('clientes_pf', 'cpf')->where('organization_id', $this->user()?->organization_id)->ignore($pfId, 'id'),
+                Documento::cpf($cliente?->dadosPf?->cpf),
+                new DocumentoUnico('clientes_pf', 'cpf', $pfId),
             ],
             'pf.data_nascimento' => ['sometimes', 'nullable', 'date', 'before:today',],
 
@@ -134,12 +133,13 @@ class UpdateClienteRequest extends FormRequest
                 'sometimes',
                 'string',
                 'size:14',
-                Rule::unique('clientes_pj', 'cnpj')->where('organization_id', $this->user()?->organization_id)->ignore($pjId, 'id'),
+                Documento::cnpj($cliente?->dadosPj?->cnpj),
+                new DocumentoUnico('clientes_pj', 'cnpj', $pjId),
             ],
             'pj.razao_social' => ['sometimes', 'string', 'max:255',],
             'pj.nome_fantasia' => ['sometimes', 'nullable', 'string', 'max:255',],
             'pj.nome_responsavel' => ['sometimes', 'nullable', 'string', 'max:255',],
-            'pj.cpf_responsavel' => ['sometimes', 'nullable', 'string', 'size:11',],
+            'pj.cpf_responsavel' => ['sometimes', 'nullable', 'string', 'size:11', Documento::cpf($cliente?->dadosPj?->cpf_responsavel)],
             'pj.cargo_responsavel' => ['sometimes', 'nullable', 'string', 'max:100',],
         ];
     }
@@ -147,16 +147,14 @@ class UpdateClienteRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'tipo.in' => 'validation.tipo.in',
-            'pf.genero.in' => 'validation.genero.in',
-            'pf.cpf.size' => 'validation.cpf.size',
-            'pf.cpf.unique' => 'validation.cpf.unique',
-            'pf.data_nascimento.date' => 'validation.data_nascimento.date',
-            'pf.data_nascimento.before' => 'validation.data_nascimento.before',
-            'pj.cnpj.size' => 'validation.cnpj.size',
-            'pj.cnpj.unique' => 'validation.cnpj.unique',
-            'endereco.cep.size' => 'validation.cep.size',
-            'endereco.estado.size' => 'validation.estado.size',
+            'tipo.in' => 'O tipo do cliente deve ser pessoa física ou jurídica.',
+            'pf.genero.in' => 'Selecione um gênero válido.',
+            'pf.cpf.size' => 'O CPF deve conter 11 dígitos.',
+            'pf.data_nascimento.date' => 'Informe uma data de nascimento válida.',
+            'pf.data_nascimento.before' => 'A data de nascimento deve ser anterior à data atual.',
+            'pj.cnpj.size' => 'O CNPJ deve conter 14 caracteres.',
+            'endereco.cep.size' => 'O CEP deve conter 8 dígitos.',
+            'endereco.estado.size' => 'Informe a UF com 2 letras.',
         ];
     }
 }

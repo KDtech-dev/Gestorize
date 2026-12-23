@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Organization;
 use App\Models\Funcionario;
 use App\Models\User;
+use App\Rules\Documento;
 use App\Services\ResponseService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ class OrganizationController extends Controller
             'manager.name' => ['required', 'string', 'max:255'],
             'manager.email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'manager.password' => ['required', 'string', 'min:8'],
-            'manager.cpf' => ['required', 'string', 'size:11'],
+            'manager.cpf' => ['required', 'string', 'size:11', Documento::cpf()],
         ]);
 
         $organization = DB::transaction(function () use ($data) {

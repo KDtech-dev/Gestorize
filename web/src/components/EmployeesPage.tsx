@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { Button, FormControl, InputLabel, MenuItem, Select } from '@mui/material';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, unwrapList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/UserAvatar';
 import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPagination, EntitySummaryCard } from '@/components/entities/EntityPageParts';
@@ -12,12 +12,6 @@ import { employeeBadgesPrintHtml, type EmployeeBadge } from '@/lib/labels';
 
 type Employee = Record<string, any>;
 const PAGE_SIZE = 9;
-
-function unwrapList(payload: unknown): Employee[] {
-  let current = payload as Employee;
-  for (let i = 0; i < 5 && current && !Array.isArray(current); i++) current = current.data;
-  return Array.isArray(current) ? current : [];
-}
 
 function lastPageOf(payload: unknown) {
   let current = payload as Employee;
@@ -31,9 +25,9 @@ function lastPageOf(payload: unknown) {
 
 async function fetchEmployees(): Promise<Employee[]> {
   const first = await apiFetch<unknown>('/funcionarios?page=1');
-  const employees = unwrapList(first);
+  const employees = unwrapList<Employee>(first);
   const lastPage = lastPageOf(first);
-  for (let page = 2; page <= lastPage; page++) employees.push(...unwrapList(await apiFetch<unknown>(`/funcionarios?page=${page}`)));
+  for (let page = 2; page <= lastPage; page++) employees.push(...unwrapList<Employee>(await apiFetch<unknown>(`/funcionarios?page=${page}`)));
   return employees;
 }
 

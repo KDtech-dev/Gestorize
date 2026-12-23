@@ -50,7 +50,7 @@ export default function Organizacoes() {
       contentContainerStyle={styles.list}
       refreshing={loading}
       onRefresh={load}
-      ListEmptyComponent={!loading ? <Text style={[styles.empty, { color: colors.muted }]}>{search ? 'Nenhuma organização encontrada.' : 'Nenhuma organização cadastrada.'}</Text> : null}
+      ListEmptyComponent={!loading ? <Text style={[styles.empty, { color: colors.muted }]}>{search ? 'Nenhuma organização encontrada.' : 'Nenhuma organização cadastrada.'}</Text> : undefined}
       renderItem={({ item }) => {
         const manager = item.managers?.find((person) => person.id === item.manager_id) ?? item.managers?.[0];
         return <Pressable onPress={() => navigation.navigate('OrganizacaoForm', { modo: 'editar', organizationId: item.id })} style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.8 : 1 }]}>

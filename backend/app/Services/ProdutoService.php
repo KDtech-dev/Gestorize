@@ -3,24 +3,38 @@
 namespace App\Services;
 
 use App\Models\Produto;
-use App\Models\ProdutoImagem;
-use Illuminate\Database\Eloquent\Collection;
+use App\Support\Listagem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ProdutoService
 {
-    public function listar(): Collection
+    public function __construct(private EstoqueService $estoque) {}
+
+    public function listar(array $filtros = [])
     {
-        return Produto::with([
-            'categoria',
-            'fornecedor',
-            'unidadeMedida',
-            'imagens',
-            'codigosBarras',
-        ])
+        $hoje = now()->toDateString();
+        $consulta = Produto::with(['categoria', 'fornecedor', 'unidadeMedida', 'imagens', 'imagemPrincipal', 'codigosBarras'])
+            ->when($filtros['categoria_id'] ?? null, fn ($query, $categoria) => $categoria === 'sem_categoria'
+                ? $query->whereNull('categoria_id')
+                : $query->where('categoria_id', $categoria))
+            ->when($filtros['estoque'] ?? null, fn ($query, $estoque) => $query->where('estoque', $estoque === 'com' ? '>' : '<=', 0))
+            ->when($filtros['validade'] ?? null, fn ($query, $validade) => match ($validade) {
+                'sem_validade' => $query->whereNull('validade'),
+                'vencidos' => $query->whereDate('validade', '<', $hoje),
+                default => $query->whereDate('validade', '>=', $hoje),
+            })
             ->latest()
-            ->get();
+            ->orderByDesc('id');
+
+        Listagem::buscar(
+            $consulta,
+            $filtros['busca'] ?? null,
+            ['nome', 'descricao', 'codigo_barras', 'codigosBarras.codigo', 'categoria.nome', 'fornecedor.nome'],
+        );
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function buscar(string $id): Produto
@@ -40,6 +54,7 @@ class ProdutoService
             $codigosBarras = $dados['codigos_barras'] ?? null;
             unset($dados['codigos_barras']);
             $produto = Produto::create($dados);
+            $this->estoque->registrarCadastro($produto);
             if ($codigosBarras !== null) $this->sincronizarCodigosBarras($produto, $codigosBarras);
 
             return $produto->load([
@@ -58,7 +73,7 @@ class ProdutoService
     ): Produto {
         return DB::transaction(function () use ($produto, $dados) {
             $codigosBarras = $dados['codigos_barras'] ?? null;
-            unset($dados['codigos_barras']);
+            unset($dados['codigos_barras'], $dados['estoque']);
             $produto->update($dados);
             if ($codigosBarras !== null) $this->sincronizarCodigosBarras($produto, $codigosBarras);
 
@@ -91,12 +106,29 @@ class ProdutoService
 
     public function excluir(Produto $produto): void
     {
-        DB::transaction(function () use ($produto) {
-            $produto->imagens->each(function (ProdutoImagem $imagem) {
-                Storage::disk('public')->delete($imagem->caminho);
-            });
+        $caminhos = DB::transaction(function () use ($produto) {
+            $produto = Produto::query()->lockForUpdate()->findOrFail($produto->id);
+            $orcamentosAbertos = $produto->orcamentos()->whereIn('status', ['pendente', 'aprovado'])->count();
 
-            $produto->delete();
+            if ($orcamentosAbertos > 0) {
+                throw ValidationException::withMessages([
+                    'produto' => ["Este produto está em {$orcamentosAbertos} orçamento(s) em aberto. Remova-o desses orçamentos antes de excluí-lo."],
+                ]);
+            }
+
+            if ($produto->orcamentoItens()->exists() || $produto->vendaItens()->exists()) {
+                $produto->codigosBarras()->delete();
+                $produto->delete();
+
+                return [];
+            }
+
+            $caminhos = $produto->imagens->pluck('caminho')->filter()->all();
+            $produto->forceDelete();
+
+            return $caminhos;
         });
+
+        Storage::disk('public')->delete($caminhos);
     }
 }

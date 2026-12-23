@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
     Animated,
     FlatList,
@@ -21,15 +21,22 @@ import TooltipChip from '@components/botoes/TooltipChip';
 import Produto from '@components/ui-lists/Produto';
 
 import { useTheme } from '@context/ThemeContext';
-import { ProdutoType, RootStackParamList } from '@context/types';
+import { CategoriaType, ProdutoType, RootStackParamList } from '@context/types';
+import { getCategorias } from '@api/apiCategoria';
 import { getProdutos } from '@api/apiProdutos';
 
+import { useListaPaginada } from '@hooks/useListaPaginada';
 import Toast from 'react-native-toast-message';
 import { useAuth } from '@context/AuthContext';
 import { can } from '@utils/permissions';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
-const PAGE_SIZE = 10;
+
+const avisarFalha = (error: any) => Toast.show({
+  type: 'error',
+  text1: 'Erro ao carregar produtos',
+  text2: error?.response?.data?.message ?? 'Tente novamente.',
+});
 
 const Produtos = () => {
     const navigation = useNavigation<Navigation>();
@@ -37,10 +44,7 @@ const Produtos = () => {
     const { user } = useAuth();
     const podeCriar = can(user, 'produtos.criar');
 
-    const [produtos, setProdutos] = useState<ProdutoType[]>([]);
     const [search, setSearch] = useState('');
-    const [loading, setLoading] = useState(true);
-    const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
     const [selectedFiltro, setSelectedFiltro] = useState<
         'estoque' | 'sem_estoque' | null
@@ -50,87 +54,20 @@ const Produtos = () => {
 
     const scrollY = useRef(new Animated.Value(0)).current;
 
-    const carregarProdutos = useCallback(async () => {
-        try {
-            setLoading(true);
+    const [categorias, setCategorias] = useState<CategoriaType[]>([]);
+    useFocusEffect(useCallback(() => {
+        let ativo = true;
+        getCategorias().then((resposta) => { if (ativo) setCategorias(resposta.data ?? []); }).catch(() => undefined);
+        return () => { ativo = false; };
+    }, []));
 
-            const response = await getProdutos();
-
-            setProdutos(response.data);
-            setVisibleCount(PAGE_SIZE);
-        } catch (error) {
-            Toast.show({
-                type: 'error',
-                text1: 'Erro ao carregar produtos',
-            });
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useFocusEffect(
-        useCallback(() => {
-            carregarProdutos();
-        }, [carregarProdutos]),
-    );
-
-    const filteredData = useMemo(() => {
-        const normalizedSearch = search.trim().toLowerCase();
-        const agora = new Date();
-        const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
-
-        return produtos.filter((item) => {
-            const matchSearch =
-                !normalizedSearch ||
-                item.nome.toLowerCase().includes(normalizedSearch) ||
-                item.descricao?.toLowerCase().includes(normalizedSearch) ||
-                item.categoria_titulo
-                    ?.toLowerCase()
-                    .includes(normalizedSearch) ||
-                item.fornecedor_razao_social
-                    ?.toLowerCase()
-                    .includes(normalizedSearch);
-
-            const matchEstoque =
-                selectedFiltro === null
-                    ? true
-                    : selectedFiltro === 'estoque'
-                        ? Number(item.estoque) > 0
-                        : Number(item.estoque) <= 0;
-
-            const categoriaProduto = item.categoria_titulo?.trim() || 'Sem categoria';
-            const matchCategoria = !selectedCategoria || categoriaProduto === selectedCategoria;
-            const validade = item.validade?.slice(0, 10) || null;
-            const matchValidade = selectedValidade === null
-                ? true
-                : selectedValidade === 'sem_validade'
-                    ? !validade
-                    : selectedValidade === 'vencidos'
-                        ? Boolean(validade && validade < hoje)
-                        : Boolean(validade && validade >= hoje);
-
-            return matchSearch && matchEstoque && matchCategoria && matchValidade;
-        });
-    }, [produtos, search, selectedFiltro, selectedCategoria, selectedValidade]);
-
-    useEffect(() => {
-        setVisibleCount(PAGE_SIZE);
-    }, [search, selectedFiltro, selectedCategoria, selectedValidade]);
-
-    const visibleData = useMemo(
-        () => filteredData.slice(0, visibleCount),
-        [filteredData, visibleCount],
-    );
-
-    const carregarMais = useCallback(() => {
-        setVisibleCount((atual) => Math.min(atual + PAGE_SIZE, filteredData.length));
-    }, [filteredData.length]);
-
-    const categorias = useMemo(
-        () => [...new Set(produtos.map((item) => item.categoria_titulo?.trim() || 'Sem categoria'))]
-            .sort((a, b) => a.localeCompare(b, 'pt-BR')),
-        [produtos],
-    );
+    const filtros = {
+        busca: search,
+        estoque: selectedFiltro === null ? undefined : selectedFiltro === 'estoque' ? 'com' : 'sem',
+        categoria_id: selectedCategoria ?? undefined,
+        validade: selectedValidade ?? undefined,
+    };
+    const { itens, total, carregando, recarregar, carregarMais } = useListaPaginada<ProdutoType>(getProdutos, filtros, avisarFalha);
 
     const handleScroll = useCallback(
         (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -159,7 +96,7 @@ const Produtos = () => {
         >
             <Nav
                 title="Produtos"
-                subtitle={`${filteredData.length} de ${produtos.length} cadastrados`}
+                subtitle={`${total} ${total === 1 ? 'registro' : 'registros'}`}
                 onBackPress={() => navigation.goBack()}
                 rightType={podeCriar ? "add" : "menu"}
                 onAddPress={() =>
@@ -258,7 +195,7 @@ const Produtos = () => {
                 <View style={styles.filtersContainer}>
                     <Text style={[styles.filterLabel, { color: colors.muted }]}>Categorias</Text>
                     <FlatList
-                        data={[{ id: 'todas', label: 'Todas' }, ...categorias.map((categoria) => ({ id: categoria, label: categoria }))]}
+                        data={[{ id: 'todas', label: 'Todas' }, ...categorias.map((categoria) => ({ id: categoria.id, label: categoria.nome })), { id: 'sem_categoria', label: 'Sem categoria' }]}
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         keyExtractor={(item) => item.id}
@@ -275,12 +212,12 @@ const Produtos = () => {
             </AnimatedListHeader>
 
             <Animated.FlatList
-                data={visibleData}
+                data={itens}
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
-                refreshing={loading}
-                onRefresh={carregarProdutos}
+                refreshing={carregando}
+                onRefresh={recarregar}
                 renderItem={({ item }) => (
                     <Produto
                         nome={item.nome}

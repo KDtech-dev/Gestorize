@@ -2,12 +2,23 @@
 
 namespace App\Services;
 
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\Resources\Json\ResourceCollection;
 use Illuminate\Http\Response;
 
 class ResponseService
 {
     public static function success($data, ?string $message = null, int $code = 200, $meta = null)
     {
+        if ($meta === null && $data instanceof ResourceCollection && $data->resource instanceof LengthAwarePaginator) {
+            $meta = [
+                'current_page' => $data->resource->currentPage(),
+                'last_page' => $data->resource->lastPage(),
+                'per_page' => $data->resource->perPage(),
+                'total' => $data->resource->total(),
+            ];
+        }
+
         return response()->json(
             [
                 'success' => true,

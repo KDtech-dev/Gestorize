@@ -65,6 +65,8 @@ const Nav = ({
         return (
           <Pressable
             onPress={handleRightPress}
+            accessibilityRole="button"
+            accessibilityLabel="Abrir menu"
             style={({ pressed }) => [
               styles.iconButton,
               {

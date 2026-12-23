@@ -2,8 +2,10 @@
 
 import { Icon } from '@iconify/react';
 import { Autocomplete, Box, Button, InputAdornment, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import type { DiscountMode } from '@/lib/discount';
 import type { PaymentMethod } from './types';
 import { money } from './types';
+import { CustomerSearch } from './CustomerSearch';
 
 export type SaleCustomer = { id: string; nome: string };
 export type SaleQuote = {
@@ -15,12 +17,10 @@ export type SaleQuote = {
   status: string;
   itens: Array<{ id: string; produto_id: string; quantidade: number; preco_unitario: number | string; produto?: { id: string; nome: string; codigo_barras?: string; preco_venda: number | string; estoque: number } | null }>;
 };
-export type DiscountMode = 'percent' | 'amount';
 
 type Props = {
   canSelectCustomer: boolean;
   canSelectQuote: boolean;
-  customers: SaleCustomer[];
   selectedCustomer: SaleCustomer | null;
   availableQuotes: SaleQuote[];
   selectedQuote: SaleQuote | null;
@@ -32,6 +32,7 @@ type Props = {
   discountInput: string;
   discountDescription: string;
   canDiscount: boolean;
+  maxDiscountPercent: number;
   paymentMethod: PaymentMethod;
   busy: boolean;
   canCreateSale: boolean;
@@ -64,15 +65,7 @@ export function SalesCheckout(props: Props) {
 
     {props.canSelectCustomer && <Paper className="sales-checkout-card sales-context-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>
       <Typography sx={{ mb: 1, fontSize: 14, fontWeight: 800 }}>Cliente</Typography>
-      <Autocomplete
-        options={props.customers}
-        value={props.selectedCustomer}
-        onChange={(_, customer) => props.onSelectCustomer(customer)}
-        getOptionLabel={(customer) => customer.nome}
-        isOptionEqualToValue={(option, value) => option.id === value.id}
-        noOptionsText="Nenhum cliente encontrado."
-        renderInput={(params) => <TextField {...params} placeholder="Buscar cliente..." size="small" sx={{ '& .MuiOutlinedInput-root': { borderRadius: '8px', bgcolor: 'var(--card)', color: 'var(--ink)', fontSize: 12 } }} />}
-      />
+      <CustomerSearch value={props.selectedCustomer} onChange={props.onSelectCustomer} />
     </Paper>}
 
     {props.canSelectQuote && <Paper className="sales-checkout-card sales-context-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>
@@ -122,7 +115,7 @@ export function SalesCheckout(props: Props) {
         onChange={(event) => props.onDiscountChange(event.target.value)}
         placeholder="0"
         slotProps={{
-          htmlInput: { min: 0, max: props.discountMode === 'percent' ? 100 : undefined, step: '0.01', inputMode: 'decimal', 'aria-label': props.discountMode === 'percent' ? 'Desconto percentual' : 'Desconto em reais' },
+          htmlInput: { min: 0, max: props.discountMode === 'percent' ? props.maxDiscountPercent : undefined, step: '0.01', inputMode: 'decimal', 'aria-label': props.discountMode === 'percent' ? 'Desconto percentual' : 'Desconto em reais' },
           input: props.discountMode === 'amount'
             ? { startAdornment: <InputAdornment position="start">R$</InputAdornment> }
             : { endAdornment: <InputAdornment position="end">%</InputAdornment> },
@@ -131,6 +124,7 @@ export function SalesCheckout(props: Props) {
       />
       <Typography sx={{ mt: 0.75, color: 'var(--muted)', fontSize: 11 }}>
         {props.discountInput ? `Aplicando ${props.discountDescription}` : 'Nenhum desconto aplicado.'}
+        {props.maxDiscountPercent < 100 && ` Limite do seu perfil: ${props.maxDiscountPercent}%.`}
       </Typography>
     </Paper>}
 

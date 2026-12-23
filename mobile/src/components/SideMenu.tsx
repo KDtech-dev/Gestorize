@@ -48,6 +48,8 @@ export const SideMenu: React.FC<SideMenuProps> = ({
     return (
       <Pressable
         key={`${item.label}-${index}`}
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
         onPress={item.disabled ? undefined : item.onPress}
         style={({ pressed }) => [
           styles.item,
@@ -77,7 +79,7 @@ export const SideMenu: React.FC<SideMenuProps> = ({
 
   return (
     <>
-      {isOpen && <Pressable style={styles.overlay} onPress={onClose} />}
+      {isOpen && <Pressable style={styles.overlay} onPress={onClose} accessibilityRole="button" accessibilityLabel="Fechar menu" />}
       <Animated.View
         style={[
           styles.container,

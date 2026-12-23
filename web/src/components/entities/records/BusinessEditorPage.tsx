@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { MenuItem, TextField } from '@mui/material';
 import { UserAvatar } from '@/components/UserAvatar';
-import { apiFetch } from '@/lib/api';
+import { cleanCnpj, formatCnpj, formatCpf } from '@/lib/documents';
+import { apiFetch, unwrapList } from '@/lib/api';
+import { isValidQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
@@ -19,13 +21,13 @@ import styles from './BusinessEditorPage.module.css';
 
 type Row = Record<string, any>;
 type Module = 'fornecedores' | 'funcionarios' | 'orcamentos';
-type Option = { id: string; nome?: string; titulo?: string; sigla?: string; preco_venda?: number };
+type Option = { id: string; nome?: string; titulo?: string; sigla?: string; preco_venda?: number; unidade_medida_permite_fracao?: boolean };
 type Props = { module: Module; recordId?: string };
 const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
 function displayValue(name: string, value: unknown) {
   const raw = String(value ?? '');
-  if (name === 'cnpj') { const d = digits(raw, 14); return `${d.slice(0, 2)}${d.length > 2 ? `.${d.slice(2, 5)}` : ''}${d.length > 5 ? `.${d.slice(5, 8)}` : ''}${d.length > 8 ? `/${d.slice(8, 12)}` : ''}${d.length > 12 ? `-${d.slice(12)}` : ''}`; }
-  if (name === 'cpf') { const d = digits(raw, 11); return `${d.slice(0, 3)}${d.length > 3 ? `.${d.slice(3, 6)}` : ''}${d.length > 6 ? `.${d.slice(6, 9)}` : ''}${d.length > 9 ? `-${d.slice(9)}` : ''}`; }
+  if (name === 'cnpj') return formatCnpj(raw);
+  if (name === 'cpf') return formatCpf(raw);
   if (name === 'telefone') { const d = digits(raw, 11); if (d.length < 3) return d; const split = d.length > 7 ? d.length - 4 : d.length; return `(${d.slice(0, 2)}) ${d.slice(2, split)}${d.length > split ? `-${d.slice(split)}` : ''}`; }
   if (name === 'endereco.cep') { const d = digits(raw, 8); return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d; }
   return raw;
@@ -37,18 +39,13 @@ const empty = (module: Module): Row => module === 'fornecedores'
     ? { name: '', email: '', password: '', password_confirmation: '', telefone: '', cpf: '', data_nascimento: '', role: 'funcionario', permissions: [] }
     : { titulo: '', cliente_id: '', itens: [] };
 
-function list(payload: unknown): Row[] {
-  let current: any = payload;
-  for (let i = 0; i < 5 && current && !Array.isArray(current); i++) current = current.data;
-  return Array.isArray(current) ? current : [];
-}
 function record(payload: unknown): Row {
   let current: any = payload;
   for (let i = 0; i < 5 && current?.data && !Array.isArray(current.data); i++) current = current.data;
   return current ?? {};
 }
 function Input({ label, name, value, onChange, type = 'text', required, hint, disabled, onBlur, placeholder, large = false }: { label: string; name: string; value: unknown; onChange: (name: string, value: string) => void; type?: string; required?: boolean; hint?: string; disabled?: boolean; onBlur?: () => void; placeholder?: string; large?: boolean }) {
-  return <div className={styles.field}><TextField fullWidth variant="outlined" label={label} name={name} type={type} value={displayValue(name, value)} placeholder={placeholder} onChange={(event) => onChange(name, ['cnpj', 'cpf', 'telefone', 'endereco.cep'].includes(name) ? digits(event.target.value, name === 'cnpj' ? 14 : name === 'cpf' ? 11 : name === 'endereco.cep' ? 8 : 11) : event.target.value)} onBlur={onBlur} required={required} disabled={disabled} helperText={hint} sx={large ? entityQuoteFieldSx : entityFieldSx} slotProps={{ inputLabel: { shrink: !!placeholder || type === 'date' } }} /></div>;
+  return <div className={styles.field}><TextField fullWidth variant="outlined" label={label} name={name} type={type} value={displayValue(name, value)} placeholder={placeholder} onChange={(event) => onChange(name, name === 'cnpj' ? cleanCnpj(event.target.value) : ['cpf', 'telefone', 'endereco.cep'].includes(name) ? digits(event.target.value, name === 'cpf' ? 11 : name === 'endereco.cep' ? 8 : 11) : event.target.value)} onBlur={onBlur} required={required} disabled={disabled} helperText={hint} sx={large ? entityQuoteFieldSx : entityFieldSx} slotProps={{ inputLabel: { shrink: !!placeholder || type === 'date' } }} /></div>;
 }
 
 export function BusinessEditorPage({ module, recordId }: Props) {
@@ -93,7 +90,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
     })).then(async (entries) => {
       if (!active) return;
       const mapped: Record<string, any[]> = {};
-      entries.forEach(([key, payload]) => mapped[key] = list(payload));
+      entries.forEach(([key, payload]) => mapped[key] = unwrapList<Row>(payload));
       setOptions(mapped);
       if (module === 'funcionarios' && canEditAccess) {
         setPermissions((mapped.permissions ?? []) as EmployeePermission[]);
@@ -126,10 +123,11 @@ export function BusinessEditorPage({ module, recordId }: Props) {
   }, [module, recordId, endpoint, canEditAccess]);
 
   const dirty = JSON.stringify(form) !== JSON.stringify(original) || !!image || removeImage;
+  const allowsFraction = (productId: unknown) => Boolean((options.products ?? []).find((product) => String(product.id) === String(productId))?.unidade_medida_permite_fracao);
   const quoteItemsValid = (form.itens ?? []).some((item: Row) => !!item.produto_id)
-    && (form.itens ?? []).filter((item: Row) => item.produto_id).every((item: Row) => Number.isInteger(Number(item.quantidade)) && Number(item.quantidade) >= 1);
+    && (form.itens ?? []).filter((item: Row) => item.produto_id).every((item: Row) => isValidQuantity(item.quantidade, allowsFraction(item.produto_id)));
   const requiredValid = module === 'fornecedores'
-    ? !!String(form.nome ?? '').trim() && String(form.cnpj ?? '').replace(/\D/g, '').length === 14
+    ? !!String(form.nome ?? '').trim() && cleanCnpj(form.cnpj).length === 14
     : module === 'funcionarios'
       ? !!String(form.name ?? '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(form.email ?? '')) && String(form.cpf ?? '').replace(/\D/g, '').length === 11 && !!form.data_nascimento && (edit || String(form.password ?? '').length >= 8) && (!form.password || (String(form.password).length >= 8 && form.password === form.password_confirmation))
       : !!String(form.titulo ?? '').trim() && !!form.cliente_id && quoteItemsValid;
@@ -160,17 +158,17 @@ export function BusinessEditorPage({ module, recordId }: Props) {
     event.preventDefault(); setError('');
     if (module === 'orcamentos') {
       const items = (form.itens ?? []).filter((item: Row) => item.produto_id);
-      if (!form.titulo?.trim() || !form.cliente_id || !items.length || items.some((item: Row) => !Number.isInteger(Number(item.quantidade)) || Number(item.quantidade) < 1)) {
-        setError('Informe o título, selecione um cliente e adicione produtos com quantidades inteiras maiores que zero.'); return;
+      if (!form.titulo?.trim() || !form.cliente_id || !items.length || !quoteItemsValid) {
+        setError('Informe o título, selecione um cliente e adicione produtos com quantidades maiores que zero. Só produtos vendidos por peso, volume ou metro aceitam fração.'); return;
       }
     }
     setSaving(true);
     try {
       let payload: Row = { ...form };
       if (module === 'fornecedores') {
-        const parsed = fornecedorSchema.safeParse({ ...payload, cnpj: String(payload.cnpj ?? '').replace(/\D/g, ''), categoria_ids: (payload.categoria_ids ?? []).map(String) });
+        const parsed = fornecedorSchema.safeParse({ ...payload, cnpj: cleanCnpj(payload.cnpj), categoria_ids: (payload.categoria_ids ?? []).map(String) });
         if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'Revise os dados do fornecedor.');
-        payload = { nome: String(payload.nome).trim(), cnpj: String(parsed.data.cnpj).replace(/\D/g, ''), email: payload.email || null, telefone: String(payload.telefone ?? '').replace(/\D/g, '') || null, categoria_ids: parsed.data.categoria_ids, nome_responsavel: payload.nome_responsavel || null, chave_pix: payload.chave_pix || null, endereco: { ...(payload.endereco ?? {}), cep: digits(String(payload.endereco?.cep ?? ''), 8), estado: String(payload.endereco?.estado ?? '').toUpperCase() } };
+        payload = { nome: String(payload.nome).trim(), cnpj: parsed.data.cnpj, email: payload.email || null, telefone: String(payload.telefone ?? '').replace(/\D/g, '') || null, categoria_ids: parsed.data.categoria_ids, nome_responsavel: payload.nome_responsavel || null, chave_pix: payload.chave_pix || null, endereco: { ...(payload.endereco ?? {}), cep: digits(String(payload.endereco?.cep ?? ''), 8), estado: String(payload.endereco?.estado ?? '').toUpperCase() } };
       } else if (module === 'funcionarios') {
         if (String(payload.password ?? '').length > 0 && String(payload.password).length < 8) throw new Error('A senha deve ter pelo menos 8 caracteres.');
         if (payload.password && payload.password !== payload.password_confirmation) throw new Error('As senhas não correspondem.');
@@ -178,6 +176,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
         const employeePayload: Row = { name: String(payload.name).trim(), email: String(payload.email).trim(), telefone: String(payload.telefone ?? '').replace(/\D/g, '') || null, cpf: String(payload.cpf ?? '').replace(/\D/g, ''), data_nascimento: payload.data_nascimento };
         if (!isSelf) employeePayload.role = payload.role ?? 'funcionario';
         if (canEditAccess) employeePayload.permissions = payload.permissions ?? [];
+        if (isSelf && payload.current_password) employeePayload.current_password = payload.current_password;
         if (payload.password) { employeePayload.password = payload.password; employeePayload.password_confirmation = payload.password_confirmation; }
         payload = employeePayload;
       } else {
@@ -204,12 +203,13 @@ export function BusinessEditorPage({ module, recordId }: Props) {
   const employeeFields = <>
     <Input label="Nome completo" name="name" value={form.name} onChange={change} required placeholder="Ex.: Maria da Silva" />
     <Input label="E-mail" name="email" value={form.email} onChange={change} type="email" required placeholder="nome@empresa.com.br" />
+    {isSelf && <Input label="Senha atual" name="current_password" value={form.current_password} onChange={change} type="password" hint="Obrigatória para trocar o próprio e-mail ou senha." placeholder="Digite sua senha atual" />}
     <Input label={edit ? 'Nova senha (opcional)' : 'Senha'} name="password" value={form.password} onChange={change} type="password" required={!edit} hint="Mínimo de 8 caracteres." placeholder={edit ? 'Deixe em branco para manter a senha atual' : 'Crie uma senha com pelo menos 8 caracteres'} />
     <Input label="Confirmar senha" name="password_confirmation" value={form.password_confirmation} onChange={change} type="password" required={!edit} placeholder="Digite a senha novamente" />
     <Input label="Telefone" name="telefone" value={form.telefone} onChange={change} placeholder="(11) 99999-9999" />
     <Input label="CPF" name="cpf" value={form.cpf} onChange={change} required hint="Informe os 11 dígitos do CPF." placeholder="000.000.000-00" />
     <Input label="Data de nascimento" name="data_nascimento" value={String(form.data_nascimento ?? '').slice(0, 10)} onChange={change} type="date" required />
-    {!isSelf && canEditAccess && <div className={styles.field}><TextField fullWidth select label="Perfil de acesso" value={form.role ?? 'funcionario'} onChange={async (event) => { const role = String(event.target.value); change('role', role); try { const roles = list(await apiFetch<unknown>('/acessos/papeis')); setInherited((roles.find((item) => item.name === role)?.permission_ids ?? []).map(String)); } catch { setInherited([]); } }} sx={entityFieldSx} slotProps={{ select: { MenuProps: entityMenuProps } }}><MenuItem value="funcionario">Funcionário</MenuItem><MenuItem value="gestor">Gestor</MenuItem></TextField></div>}
+    {!isSelf && canEditAccess && <div className={styles.field}><TextField fullWidth select label="Perfil de acesso" value={form.role ?? 'funcionario'} onChange={async (event) => { const role = String(event.target.value); change('role', role); try { const roles = unwrapList<Row>(await apiFetch<unknown>('/acessos/papeis')); setInherited((roles.find((item) => item.name === role)?.permission_ids ?? []).map(String)); } catch { setInherited([]); } }} sx={entityFieldSx} slotProps={{ select: { MenuProps: entityMenuProps } }}><MenuItem value="funcionario">Funcionário</MenuItem><MenuItem value="gestor">Gestor</MenuItem></TextField></div>}
   </>;
 
   return <main className={pageStyles.page}>
@@ -244,7 +244,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
           <header className={styles.sectionHeading}><span>01</span><div><h2 id="supplier-data-title">Identificação e contato</h2><p>Dados principais para reconhecer e contatar o fornecedor.</p></div></header>
           <div className={`${styles.grid} ${styles.supplierGrid}`}>
             <Input label="Nome" name="nome" value={form.nome} onChange={change} required placeholder="Ex.: Distribuidora Central" />
-            <Input label="CNPJ" name="cnpj" value={form.cnpj} onChange={change} required hint="Informe os 14 dígitos do CNPJ." placeholder="00.000.000/0000-00" />
+            <Input label="CNPJ" name="cnpj" value={form.cnpj} onChange={change} required hint="Informe os 14 caracteres do CNPJ." placeholder="00.000.000/0000-00" />
             <Input label="E-mail" name="email" value={form.email} onChange={change} type="email" placeholder="contato@empresa.com.br" />
             <Input label="Telefone" name="telefone" value={form.telefone} onChange={change} placeholder="(11) 99999-9999" />
             <Input label="Responsável" name="nome_responsavel" value={form.nome_responsavel} onChange={change} placeholder="Nome do responsável" />
@@ -302,7 +302,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
             const product = (options.products ?? []).find((entry) => String(entry.id) === String(item.produto_id));
             return <div className={styles.itemRow} key={`${item.produto_id}-${index}`}>
               <div className={styles.field}><TextField fullWidth select label="Produto" disabled={quoteLocked} value={item.produto_id ?? ''} onChange={(event) => setForm((current) => ({ ...current, itens: current.itens.map((row: Row, position: number) => position === index ? { ...row, produto_id: event.target.value } : row) }))} sx={entityQuoteFieldSx} slotProps={{ select: { MenuProps: entityMenuProps } }}><MenuItem value="">Selecione um produto</MenuItem>{(options.products ?? []).map((entry) => <MenuItem key={entry.id} value={entry.id}>{entry.nome}</MenuItem>)}</TextField></div>
-              <div className={styles.field}><TextField fullWidth label="Quantidade" disabled={quoteLocked} type="number" value={item.quantidade ?? 1} placeholder="Ex.: 1" onChange={(event) => setForm((current) => ({ ...current, itens: current.itens.map((row: Row, position: number) => position === index ? { ...row, quantidade: event.target.value } : row) }))} sx={entityQuoteFieldSx} slotProps={{ htmlInput: { min: 1, step: 1 } }} /></div>
+              <div className={styles.field}><TextField fullWidth label="Quantidade" disabled={quoteLocked} type="number" value={item.quantidade ?? 1} placeholder="Ex.: 1" onChange={(event) => setForm((current) => ({ ...current, itens: current.itens.map((row: Row, position: number) => position === index ? { ...row, quantidade: event.target.value } : row) }))} sx={entityQuoteFieldSx} slotProps={{ htmlInput: allowsFraction(item.produto_id) ? { min: 0.001, step: 0.001 } : { min: 1, step: 1 } }} /></div>
               <div className={styles.lineTotal}><span>Subtotal estimado</span><strong>{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(item.quantidade || 0) * Number(product?.preco_venda || 0))}</strong></div>
               <button disabled={quoteLocked} type="button" className={styles.removeItem} aria-label="Remover produto" onClick={() => setForm((current) => ({ ...current, itens: current.itens.filter((_: Row, position: number) => position !== index) }))}><Icon icon="mdi:trash-can-outline" /></button>
             </div>;

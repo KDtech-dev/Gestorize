@@ -11,7 +11,7 @@ http:
     data: ""
   auth:
     type: bearer
-    token: iJX7tcj2IUBqEgDWx15cT36JVPI0mQoceyl61BAZgHrLMh2DAaY6pQcE3CnOyh4NT1Oem1teSvzPX7Z6
+    token: "{{token}}"
 
 settings:
   encodeUrl: true

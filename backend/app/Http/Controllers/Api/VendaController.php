@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Requests\ListagemRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreVendaRequest;
 use App\Http\Requests\EstornarVendaRequest;
@@ -9,21 +10,20 @@ use App\Http\Resources\VendaResource;
 use App\Services\ResponseService;
 use App\Services\VendaService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class VendaController extends Controller
 {
     public function __construct(private VendaService $service) {}
 
-    public function index(): JsonResponse
+    public function index(ListagemRequest $request): JsonResponse
     {
-        return ResponseService::success(VendaResource::collection($this->service->listar()));
+        return ResponseService::success(VendaResource::collection($this->service->listar($request->filtros())));
     }
 
-    public function minhas(Request $request): JsonResponse
+    public function minhas(ListagemRequest $request): JsonResponse
     {
         return ResponseService::success(
-            VendaResource::collection($this->service->listarDoUsuario((string) $request->user()->id))
+            VendaResource::collection($this->service->listar($request->filtros(), (string) $request->user()->id))
         );
     }
 
@@ -31,7 +31,7 @@ class VendaController extends Controller
     {
         $venda = $this->service->criar($request->validated(), (string) $request->user()->id);
 
-        return ResponseService::success(new VendaResource($venda), 'Venda registrada e estoque atualizado.', 201);
+        return ResponseService::success(new VendaResource($venda), $venda->wasRecentlyCreated ? 'Venda registrada e estoque atualizado.' : 'Esta venda já estava registrada.', $venda->wasRecentlyCreated ? 201 : 200);
     }
 
     public function estornar(EstornarVendaRequest $request, string $id): JsonResponse

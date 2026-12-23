@@ -1,5 +1,6 @@
 'use client';
 
+import { money } from '@/lib/money';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Icon } from '@iconify/react';
@@ -15,7 +16,6 @@ const summaryIcons: Record<string, string> = { valor_orcado: 'mdi:cash-multiple'
 const reportKinds = [{ value: 'movimentacao', label: 'Movimentações' }, { value: 'vendas', label: 'Vendas' }, { value: 'orcamentos', label: 'Orçamentos' }, { value: 'clientes', label: 'Clientes' }, { value: 'produtos', label: 'Produtos' }];
 const periods = [{ value: 'hoje', label: 'Hoje' }, { value: 'semana', label: 'Esta semana' }, { value: 'mes', label: 'Este mês' }, { value: 'ano', label: 'Este ano' }];
 const chartTypes: Array<{ value: ChartType; label: string; icon: string }> = [{ value: 'colunas', label: 'Colunas', icon: 'mdi:chart-bar' }, { value: 'area', label: 'Área', icon: 'mdi:chart-areaspline' }, { value: 'rosca', label: 'Rosca', icon: 'mdi:chart-donut' }];
-const money = (number: number) => Number(number ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const numericTotals = (totals: Record<string, unknown>) => Object.entries(totals).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]));
 
 function groupAdjacentEqualValues(labels: string[], values: number[], sumGroupedValues = false) {
@@ -132,13 +132,8 @@ function ReportChart({ report, loading, period, kind, chartType, onChartType }: 
     return `${x},${y}`;
   }).join(' ');
   const areaPath = values.length ? `M ${linePoints.split(' ').join(' L ')} L 968,276 L 32,276 Z` : '';
-  let angle = 0;
-  const donutStops = values.map((value, index) => {
-    const next = angle + (total ? Number(value || 0) / total * 360 : 0);
-    const stop = `${colors[index % colors.length]} ${angle}deg ${next}deg`;
-    angle = next;
-    return stop;
-  }).join(', ');
+  const angleUntil = (end: number) => total ? values.slice(0, end).reduce<number>((sum, value) => sum + Number(value || 0), 0) / total * 360 : 0;
+  const donutStops = values.map((_, index) => `${colors[index % colors.length]} ${angleUntil(index)}deg ${angleUntil(index + 1)}deg`).join(', ');
   const title = kind === 'vendas' ? 'Vendas no período' : kind === 'produtos' ? 'Produtos por categoria' : kind === 'clientes' ? 'Novos clientes no período' : kind === 'orcamentos' ? 'Orçamentos no período' : 'Movimentação no período';
   return <section className="data-panel chart-panel report-chart-panel">
     <div className="panel-heading"><div><span className="eyebrow">SÉRIE HISTÓRICA</span><div className="report-chart-heading-row"><h2>{title}</h2><div className="report-chart-info" role="note"><Icon icon="mdi:information-outline" width={17} height={17} /><span>{report?.nota ?? 'Valores agrupados conforme o período selecionado.'}</span></div></div></div><div className="report-chart-tools"><span className="panel-tag">{periodName.toUpperCase()}</span><ToggleButtonGroup exclusive value={chartType} onChange={(_, value: ChartType | null) => { if (value) onChartType(value); }} aria-label="Modelo do gráfico" className="report-chart-switcher">

@@ -2,32 +2,92 @@
 
 namespace App\Services;
 
+use App\Exceptions\DomainException;
 use App\Models\Produto;
 use App\Models\Venda;
 use App\Models\Cliente;
 use App\Models\Orcamento;
 use App\Models\Funcionario;
+use App\Support\Listagem;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 
 class VendaService
 {
-    public function listar()
-    {
-        return Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])->latest('vendido_em')->get();
-    }
+    private const VALOR_MAXIMO = 9999999999.99;
 
-    public function listarDoUsuario(string $usuarioId)
+    public function __construct(private EstoqueService $estoque) {}
+
+    public function listar(array $filtros = [], ?string $usuarioId = null)
     {
-        return Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])
-            ->where('usuario_id', $usuarioId)
+        $consulta = Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])
+            ->when($usuarioId, fn ($query) => $query->where('usuario_id', $usuarioId))
+            ->when($filtros['id'] ?? null, fn ($query, $id) => $query->whereKey($id))
+            ->when($filtros['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filtros['forma_pagamento'] ?? null, fn ($query, $forma) => $query->where('forma_pagamento', $forma))
+            ->when($filtros['inicio'] ?? null, fn ($query, $inicio) => $query->where('vendido_em', '>=', "{$inicio} 00:00:00"))
+            ->when($filtros['fim'] ?? null, fn ($query, $fim) => $query->where('vendido_em', '<=', "{$fim} 23:59:59"))
             ->latest('vendido_em')
-            ->get();
+            ->orderByDesc('id');
+
+        Listagem::buscar($consulta, $filtros['busca'] ?? null, ['id', 'cliente_nome', 'cliente.nome', 'usuario.name']);
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function criar(array $dados, string $usuarioId): Venda
+    {
+        $chave = $dados['idempotency_key'] ?? null;
+        if (! $chave) {
+            return $this->registrar($dados, $usuarioId);
+        }
+
+        $hash = $this->assinatura($dados, $usuarioId);
+        $repetida = $this->vendaRepetida($chave, $hash);
+        if ($repetida) {
+            return $repetida;
+        }
+
+        try {
+            return $this->registrar([...$dados, 'idempotency_hash' => $hash], $usuarioId);
+        } catch (UniqueConstraintViolationException|ValidationException $erro) {
+            return $this->vendaRepetida($chave, $hash) ?? throw $erro;
+        }
+    }
+
+    private function vendaRepetida(string $chave, string $hash): ?Venda
+    {
+        $venda = Venda::with(['usuario', 'cliente', 'itens'])->where('idempotency_key', $chave)->first();
+
+        if ($venda && $venda->idempotency_hash !== $hash) {
+            throw new DomainException('Esta tentativa de venda já foi usada com outros dados. Confira o histórico e recomece a venda.', Response::HTTP_CONFLICT);
+        }
+
+        return $venda;
+    }
+
+    private function assinatura(array $dados, string $usuarioId): string
+    {
+        $itens = collect($dados['itens'])
+            ->mapWithKeys(fn ($item) => [$item['produto_id'] => number_format((float) $item['quantidade'], 3, '.', '')])
+            ->sortKeys()
+            ->all();
+
+        return hash('sha256', json_encode([
+            $usuarioId,
+            $itens,
+            $dados['cliente_id'] ?? null,
+            $dados['orcamento_id'] ?? null,
+            $dados['forma_pagamento'] ?? null,
+            number_format((float) ($dados['desconto'] ?? 0), 2, '.', ''),
+        ]));
+    }
+
+    private function registrar(array $dados, string $usuarioId): Venda
     {
         return DB::transaction(function () use ($dados, $usuarioId) {
             $orcamento = null;
@@ -45,8 +105,8 @@ class VendaService
                 $itensOrcamento = $orcamento->itens
                     ->groupBy('produto_id')
                     ->map(function ($itens) {
-                        $quantidade = (int) $itens->sum('quantidade');
-                        $subtotal = (float) $itens->sum(fn ($item) => (float) $item->preco_unitario * (int) $item->quantidade);
+                        $quantidade = round((float) $itens->sum('quantidade'), 3);
+                        $subtotal = (float) $itens->sum(fn ($item) => (float) $item->preco_unitario * $item->quantidade);
 
                         return [
                             'quantidade' => $quantidade,
@@ -54,10 +114,10 @@ class VendaService
                         ];
                     });
                 $itensSolicitados = collect($dados['itens'])
-                    ->mapWithKeys(fn ($item) => [(string) $item['produto_id'] => (int) $item['quantidade']])
+                    ->mapWithKeys(fn ($item) => [(string) $item['produto_id'] => round((float) $item['quantidade'], 3)])
                     ->sortKeys();
                 $itensEsperados = $itensOrcamento
-                    ->mapWithKeys(fn ($item, $produtoId) => [(string) $produtoId => (int) $item['quantidade']])
+                    ->mapWithKeys(fn ($item, $produtoId) => [(string) $produtoId => $item['quantidade']])
                     ->sortKeys();
 
                 if ($itensSolicitados->all() !== $itensEsperados->all()) {
@@ -75,6 +135,8 @@ class VendaService
 
             $venda = Venda::create([
                 'usuario_id' => $usuarioId,
+                'idempotency_key' => $dados['idempotency_key'] ?? null,
+                'idempotency_hash' => $dados['idempotency_hash'] ?? null,
                 'cliente_id' => $cliente?->id,
                 'orcamento_id' => $orcamento?->id,
                 'cliente_nome' => $cliente?->nome,
@@ -88,7 +150,7 @@ class VendaService
 
             foreach ($itensOrdenados as $item) {
                 $produto = Produto::query()->lockForUpdate()->findOrFail($item['produto_id']);
-                $quantidade = (int) $item['quantidade'];
+                $quantidade = round((float) $item['quantidade'], 3);
 
                 if ($produto->estoque < $quantidade) {
                     throw ValidationException::withMessages([
@@ -100,6 +162,9 @@ class VendaService
                     ? (float) $itensOrcamento->get($produto->id)['preco_unitario']
                     : (float) $produto->preco_venda;
                 $subtotal = round($preco * $quantidade, 2);
+                if ($subtotal > self::VALOR_MAXIMO) {
+                    throw ValidationException::withMessages(['itens' => ["O valor de {$produto->nome} ultrapassa o limite permitido."]]);
+                }
                 $venda->itens()->create([
                     'produto_id' => $produto->id,
                     'produto_nome' => $produto->nome,
@@ -109,13 +174,23 @@ class VendaService
                     'subtotal' => $subtotal,
                 ]);
 
-                $produto->decrement('estoque', $quantidade);
+                $this->estoque->movimentar($produto, 'venda', -$quantidade, venda: $venda);
                 $total += $subtotal;
+            }
+
+            if ($total > self::VALOR_MAXIMO) {
+                throw ValidationException::withMessages(['itens' => ['O total da venda ultrapassa o limite permitido.']]);
             }
 
             $desconto = round((float) ($dados['desconto'] ?? 0), 2);
             if ($desconto > $total) {
                 throw ValidationException::withMessages(['desconto' => ['O desconto não pode ser maior que o subtotal da venda.']]);
+            }
+            $maximoPercentual = Auth::user()?->descontoMaximoPercentual() ?? 0;
+            $descontoMaximo = round($total * $maximoPercentual / 100, 2);
+            if ($desconto > $descontoMaximo) {
+                $valor = number_format($descontoMaximo, 2, ',', '.');
+                throw ValidationException::withMessages(['desconto' => ["Seu perfil permite desconto de até {$maximoPercentual}% (R$ {$valor} nesta venda)."]]);
             }
 
             $venda->update([
@@ -161,13 +236,13 @@ class VendaService
 
             $itens = $venda->itens->sortBy('produto_id')->values();
             $produtoIds = $itens->pluck('produto_id')->filter()->unique()->values();
-            $produtos = Produto::query()->whereIn('id', $produtoIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $produtos = Produto::withTrashed()->whereIn('id', $produtoIds)->orderByDesc('id')->lockForUpdate()->get()->keyBy('id');
             if ($itens->contains(fn ($item) => empty($item->produto_id)) || $produtos->count() !== $produtoIds->count()) {
                 throw ValidationException::withMessages(['itens' => ['Não foi possível devolver todos os produtos ao estoque. Confira se os produtos da venda ainda existem.']]);
             }
 
             foreach ($itens as $item) {
-                $produtos->get($item->produto_id)->increment('estoque', $item->quantidade);
+                $this->estoque->movimentar($produtos->get($item->produto_id), 'estorno', $item->quantidade, venda: $venda);
             }
 
             if ($venda->orcamento_id) {

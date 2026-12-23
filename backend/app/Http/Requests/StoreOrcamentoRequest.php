@@ -4,10 +4,13 @@ namespace App\Http\Requests;
 
 use App\Rules\BelongsToCurrentOrganization;
 
+use App\Http\Requests\Concerns\ValidaItens;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreOrcamentoRequest extends FormRequest
 {
+    use ValidaItens;
+
     public function authorize(): bool
     {
         return $this->user()?->can('orcamentos.criar') ?? false;
@@ -20,7 +23,7 @@ class StoreOrcamentoRequest extends FormRequest
             'cliente_id' => ['required', 'uuid', new BelongsToCurrentOrganization('clientes')],
             'itens' => ['required', 'array', 'min:1'],
             'itens.*.produto_id' => ['required_with:itens', 'uuid', 'distinct', new BelongsToCurrentOrganization('produtos')],
-            'itens.*.quantidade' => ['required_with:itens', 'integer', 'min:1'],
+            'itens.*.quantidade' => ['required_with:itens', ...$this->regrasDeQuantidade()],
         ];
     }
 
@@ -33,7 +36,8 @@ class StoreOrcamentoRequest extends FormRequest
             'itens.min' => 'Adicione pelo menos um produto ao orçamento.',
             'itens.*.produto_id.exists' => 'Um dos produtos selecionados não existe.',
             'itens.*.produto_id.distinct' => 'Não repita o mesmo produto; ajuste a quantidade do item.',
-            'itens.*.quantidade.min' => 'A quantidade de cada produto deve ser pelo menos 1.',
+            'itens.*.quantidade.gt' => 'A quantidade de cada produto deve ser maior que zero.',
+            'itens.*.quantidade.decimal' => 'A quantidade aceita até 3 casas decimais.',
         ];
     }
 }

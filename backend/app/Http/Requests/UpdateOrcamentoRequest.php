@@ -5,10 +5,13 @@ namespace App\Http\Requests;
 use App\Rules\BelongsToCurrentOrganization;
 
 use App\Models\Orcamento;
+use App\Http\Requests\Concerns\ValidaItens;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateOrcamentoRequest extends FormRequest
 {
+    use ValidaItens;
+
     public function authorize(): bool
     {
         if (!($this->user()?->can('orcamentos.editar') ?? false)) {
@@ -26,7 +29,7 @@ class UpdateOrcamentoRequest extends FormRequest
             'cliente_id' => ['sometimes', 'required', 'uuid', new BelongsToCurrentOrganization('clientes')],
             'itens' => ['sometimes', 'array', 'min:1'],
             'itens.*.produto_id' => ['required_with:itens', 'uuid', 'distinct', new BelongsToCurrentOrganization('produtos')],
-            'itens.*.quantidade' => ['required_with:itens', 'integer', 'min:1'],
+            'itens.*.quantidade' => ['required_with:itens', ...$this->regrasDeQuantidade()],
         ];
     }
 
@@ -39,7 +42,8 @@ class UpdateOrcamentoRequest extends FormRequest
             'itens.min' => 'Adicione pelo menos um produto ao orçamento.',
             'itens.*.produto_id.exists' => 'Um dos produtos selecionados não existe.',
             'itens.*.produto_id.distinct' => 'Não repita o mesmo produto; ajuste a quantidade do item.',
-            'itens.*.quantidade.min' => 'A quantidade de cada produto deve ser pelo menos 1.',
+            'itens.*.quantidade.gt' => 'A quantidade de cada produto deve ser maior que zero.',
+            'itens.*.quantidade.decimal' => 'A quantidade aceita até 3 casas decimais.',
         ];
     }
 }

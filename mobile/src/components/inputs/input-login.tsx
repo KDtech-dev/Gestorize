@@ -37,7 +37,7 @@ export default function InputLogin({
   const [isSecure, setIsSecure] = useState(secureTextEntry);
   const [isFocused, setIsFocused] = useState(false);
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const baseColor = isDark ? '#ffffff' : '#000000';
   const backgroundColor = withOpacity(baseColor, 0.09);
@@ -78,7 +78,7 @@ export default function InputLogin({
       />
 
       {secureTextEntry && (
-        <TouchableOpacity onPress={() => setIsSecure(!isSecure)}>
+        <TouchableOpacity onPress={() => setIsSecure(!isSecure)} accessibilityRole="button" accessibilityLabel={isSecure ? 'Mostrar senha' : 'Ocultar senha'}>
           <Ionicons
             name={isSecure ? 'eye-off-outline' : 'eye-outline'}
             size={24}

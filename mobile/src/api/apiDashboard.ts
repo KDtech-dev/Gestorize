@@ -5,6 +5,7 @@ export type DashboardResumo = {
   orcamentos_aprovados: number | null;
   orcamentos_pendentes: number | null;
   produtos_em_estoque: number | null;
+  vendas_hoje: { quantidade: number; faturamento: number; operadores: { nome: string | null; quantidade: number; faturamento: number }[] };
 };
 
 export const getDashboardResumo = async (): Promise<DashboardResumo> => {

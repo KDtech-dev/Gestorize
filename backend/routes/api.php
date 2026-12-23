@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\Api\AcessoController;
 use App\Http\Controllers\Api\AjudaController;
+use App\Http\Controllers\Api\AuditoriaController;
 use App\Http\Controllers\Api\DashboardController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ProdutoController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoriaController;
 use App\Http\Controllers\Api\ClienteController;
+use App\Http\Controllers\Api\EstoqueController;
 use App\Http\Controllers\Api\FornecedorController;
 use App\Http\Controllers\Api\FuncionarioController;
 use App\Http\Controllers\Api\OrcamentoController;
@@ -48,10 +50,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
     Route::post('refresh', [AuthController::class, 'refresh']);
     Route::get('me', [AuthController::class, 'me']);
-    Route::put('me', [AuthController::class, 'atualizarMeuPerfil']);
+    Route::put('me', [AuthController::class, 'atualizarMeuPerfil'])->middleware('throttle:10,1');
     Route::get('/relatorios', [RelatorioController::class, 'index'])
         ->middleware('role_or_permission:admin|relatorios.ver');
 
+
+    Route::get('/auditoria', AuditoriaController::class)->middleware('permission:acessos.gerenciar');
 
     Route::prefix('acessos')->middleware(['auth:sanctum', 'permission:acessos.gerenciar'])->group(function () {
         Route::get('/papeis', [AcessoController::class, 'papeis']);
@@ -78,6 +82,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{id}',    [ProdutoController::class, 'show'])->middleware('permission:produtos.ver');
         Route::put('/{produto}', [ProdutoController::class, 'update'])->middleware('permission:produtos.editar');
         Route::delete('/{produto}', [ProdutoController::class, 'destroy'])->middleware('permission:produtos.excluir');
+        Route::get('/{id}/estoque/movimentacoes', [EstoqueController::class, 'historico'])->middleware('permission:produtos.editar');
+        Route::post('/{id}/estoque/ajustes', [EstoqueController::class, 'ajustar'])->middleware('permission:produtos.editar');
         Route::post('/{produto}/imagem', [ProdutoController::class, 'adicionarImagem'])->middleware('permission:produtos.editar');
         Route::delete('/{id}/imagem', [ProdutoController::class, 'removerImagem'])->middleware('permission:produtos.editar');
         Route::put('/{id}/imagem/principal', [ProdutoController::class, 'definirImagemPrincipal'])->middleware('permission:produtos.editar');

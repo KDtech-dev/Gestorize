@@ -1,4 +1,5 @@
 import { VendaType } from '@api/apiVendas';
+import { linhasComprovante } from '@utils/quantidade';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -10,10 +11,9 @@ const payments: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', deb
 export function createSaleReceiptHtml(sale: VendaType, organizationName: string, logoUrl?: string | null) {
   const safeLogo = typeof logoUrl === 'string' && /^(https?:\/\/|data:image\/)/i.test(logoUrl) ? logoUrl : null;
   const logo = safeLogo ? `<img class="logo" src="${escapeHtml(safeLogo)}" alt="Logo da organização">` : '';
-  const itemsHtml = (sale.itens ?? []).flatMap((item) => Array.from(
-    { length: Math.max(1, Number(item.quantidade)) },
-    () => `<div class="item"><span>${escapeHtml(item.produto_nome)}</span><b>${currency(item.preco_unitario)}</b></div>`,
-  )).join('');
+  const itemsHtml = linhasComprovante(sale.itens)
+    .map((linha) => `<div class="item"><span>${escapeHtml(linha.descricao)}</span><b>${currency(linha.valor)}</b></div>`)
+    .join('');
   const voidLabel = sale.status === 'estornada' ? '<p class="status">VENDA ESTORNADA</p>' : '';
   const payment = sale.forma_pagamento ? payments[sale.forma_pagamento] : 'Não informado';
 

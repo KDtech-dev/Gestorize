@@ -1,3 +1,4 @@
+import { formatarQuantidade, lerQuantidade, quantidadeValida } from '@utils/quantidade';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
@@ -48,7 +49,7 @@ type Route = NativeStackScreenProps<RootStackParamList, 'NovoOrcamento'>['route'
 const novoItem = (produto: ProdutoType, item?: OrcamentoItemType): OrcamentoItemForm => ({
   key: item?.id ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
   produto_id: produto.id,
-  quantidade: String(item?.quantidade ?? 1),
+  quantidade: formatarQuantidade(item?.quantidade ?? 1),
   preco_unitario: Number(item?.preco_unitario ?? produto.preco_venda ?? 0),
 });
 
@@ -69,7 +70,7 @@ const snapshotOrcamento = (
   clienteId,
   itens: itens.map((item) => ({
     produto_id: item.produto_id,
-    quantidade: Number(item.quantidade) || 0,
+    quantidade: lerQuantidade(item.quantidade) || 0,
   })),
 });
 
@@ -112,7 +113,7 @@ export default function NovoOrcamento() {
   );
 
   const valorTotal = useMemo(
-    () => itens.reduce((total, item) => total + Number(item.quantidade || 0) * item.preco_unitario, 0),
+    () => itens.reduce((total, item) => total + (lerQuantidade(item.quantidade) || 0) * item.preco_unitario, 0),
     [itens],
   );
   const houveAlteracaoReal = useMemo(() => {
@@ -215,9 +216,11 @@ export default function NovoOrcamento() {
 
     const itensPayload: OrcamentoItemPayload[] = [];
     for (const item of itens) {
-      const quantidade = Number(item.quantidade);
-      if (!Number.isInteger(quantidade) || quantidade < 1) {
-        Toast.show({ type: 'error', text1: 'Informe quantidades inteiras maiores que zero' });
+      const quantidade = lerQuantidade(item.quantidade);
+      const produto = produtos.find((candidato) => candidato.id === item.produto_id);
+      const permiteFracao = Boolean(produto?.unidade_medida_permite_fracao);
+      if (!quantidadeValida(item.quantidade, permiteFracao)) {
+        Toast.show({ type: 'error', text1: `Quantidade inválida: ${produto?.nome ?? 'produto'}`, text2: permiteFracao ? 'Use um valor maior que zero, com até 3 casas decimais.' : 'Use um número inteiro maior que zero.' });
         return;
       }
       itensPayload.push({ produto_id: item.produto_id, quantidade });

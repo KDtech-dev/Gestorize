@@ -13,6 +13,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import Nav from '@components/utilities/Nav';
+import { limparCnpj } from '@utils/documentos';
 import SearchBar from '@components/ui/SearchBar';
 import AnimatedListHeader from '@components/ui/AnimatedListHeader';
 import Fornecedor from '@components/ui-lists/Fornecedor';
@@ -71,10 +72,6 @@ const Fornecedores = () => {
         }, [carregarFornecedores]),
     );
 
-    /**
-     * Extrai os ramos de atividade cadastrados,
-     * removendo valores vazios e duplicados.
-     */
     const ramosAtividade = useMemo(() => {
         const contagem = fornecedores.reduce<Record<string, number>>(
             (acc, fornecedor) => {
@@ -128,9 +125,7 @@ const Fornecedores = () => {
 
                 const matchCnpj =
                     normalizedNumbers.length > 0 &&
-                    item.cnpj
-                        .replace(/\D/g, '')
-                        .includes(normalizedNumbers);
+                    limparCnpj(item.cnpj).includes(limparCnpj(search));
 
                 const matchRamo = [...(item.categorias?.map((categoria) => categoria.nome) ?? []), item.ramo_atividade ?? '']
                     .some((ramo) => ramo.toLowerCase().includes(normalizedSearch));

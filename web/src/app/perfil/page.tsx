@@ -6,8 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 import { apiFetch } from '@/lib/api';
 
 type Profile = { id?: string; name?: string; email?: string; role?: string; avatar_url?: string | null; funcionario?: { telefone?: string | null; cpf?: string | null; data_nascimento?: string | null; endereco?: Record<string, string | null> | null } | null };
-type Form = { name: string; email: string; telefone: string; cpf: string; data_nascimento: string; cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; estado: string; password: string; password_confirmation: string };
-const emptyForm: Form = { name: '', email: '', telefone: '', cpf: '', data_nascimento: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', password: '', password_confirmation: '' };
+type Form = { name: string; email: string; telefone: string; cpf: string; data_nascimento: string; cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; estado: string; current_password: string; password: string; password_confirmation: string };
+const emptyForm: Form = { name: '', email: '', telefone: '', cpf: '', data_nascimento: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', estado: '', current_password: '', password: '', password_confirmation: '' };
 const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
 const formatPhone = (value: string) => { const v = digits(value, 11); return v.length > 10 ? v.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : v.replace(/^(\d{2})(\d{4})(\d{0,4}).*/, '($1) $2-$3'); };
 const formatCpf = (value: string) => digits(value, 11).replace(/^(\d{3})(\d{3})(\d{3})(\d{0,2}).*/, '$1.$2.$3-$4');
@@ -81,6 +81,8 @@ function ProfileContent() {
     if (form.name.trim().length < 2) { setError('Informe seu nome completo.'); return; }
     if (form.password && form.password.length < 8) { setError('A nova senha deve ter pelo menos 8 caracteres.'); return; }
     if (form.password && form.password !== form.password_confirmation) { setError('A confirmação da senha não corresponde.'); return; }
+    const changesCredentials = !!form.password || form.email.trim() !== initial.email;
+    if (changesCredentials && !form.current_password) { setError('Informe sua senha atual para alterar o e-mail ou a senha.'); return; }
     setSaving(true);
     const payload: Record<string, unknown> = {
       name: form.name.trim(), email: form.email.trim(),
@@ -88,6 +90,7 @@ function ProfileContent() {
       endereco: { cep: digits(form.cep, 8), logradouro: form.logradouro.trim(), numero: form.numero.trim(), complemento: form.complemento.trim() || null, bairro: form.bairro.trim(), cidade: form.cidade.trim(), estado: form.estado.trim().toUpperCase() },
     };
     if (form.password) payload.password = form.password;
+    if (changesCredentials) payload.current_password = form.current_password;
     try {
       const response = await apiFetch<unknown>('/me', { method: 'PUT', body: JSON.stringify(payload) });
       const updated = profileFrom(response);
@@ -120,7 +123,7 @@ function ProfileContent() {
       <section className="profile-identity-card"><div className="profile-avatar-large" aria-label="Foto de perfil">{profile?.avatar_url && !avatarLoadFailed ? <img src={profile.avatar_url} alt={`Foto de perfil de ${profile.name ?? 'usuário'}`} onError={() => setAvatarLoadFailed(true)} /> : <span>{(profile?.name ?? 'U').trim().split(' ').slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>}</div><div><span className="eyebrow">PERFIL DE ACESSO</span><h2>{profile?.name ?? 'Usuário'}</h2><p>{profile?.email ?? ''}</p><small className="profile-photo-note">{profile?.avatar_url && !avatarLoadFailed ? 'Foto de perfil' : 'Sem foto de perfil'}</small></div><span className="role-pill">{profileRole(profile?.role)}</span></section>
       <section className="profile-section"><div className="profile-section-heading"><span className="eyebrow">INFORMAÇÕES</span><h2>Dados da conta e pessoais</h2></div><div className="profile-fields">{fields.slice(0, 5).map((field) => <label className="editor-field" key={field.key}><span>{field.label}</span><input type={field.type ?? 'text'} value={form[field.key]} onChange={(event) => update(field.key, event)} placeholder={field.placeholder ?? 'Não informado'} /></label>)}</div></section>
       <section className="profile-section"><div className="profile-section-heading"><span className="eyebrow">LOCALIZAÇÃO</span><h2>Endereço</h2><p>Campos vazios também podem ser preenchidos.</p></div><div className="profile-fields">{fields.slice(5).map((field) => <label className="editor-field" key={field.key}><span>{field.label}</span><input type={field.type ?? 'text'} value={form[field.key]} onChange={(event) => update(field.key, event)} placeholder={field.placeholder ?? 'Não informado'} /></label>)}</div></section>
-      <section className="profile-section"><div className="profile-section-heading"><span className="eyebrow">SEGURANÇA</span><h2>Alterar senha</h2><p>A senha atual não é exibida. Deixe os campos vazios para mantê-la.</p></div><div className="profile-fields"><label className="editor-field"><span>Nova senha</span><input type="password" autoComplete="new-password" value={form.password} onChange={(event) => update('password', event)} placeholder="Mínimo de 8 caracteres" /></label><label className="editor-field"><span>Confirme a nova senha</span><input type="password" autoComplete="new-password" value={form.password_confirmation} onChange={(event) => update('password_confirmation', event)} placeholder="Repita a nova senha" /></label></div></section>
+      <section className="profile-section"><div className="profile-section-heading"><span className="eyebrow">SEGURANÇA</span><h2>E-mail e senha</h2><p>Para trocar o e-mail ou a senha, confirme a senha atual. As outras sessões abertas serão encerradas.</p></div><div className="profile-fields"><label className="editor-field"><span>Senha atual</span><input type="password" autoComplete="current-password" value={form.current_password} onChange={(event) => update('current_password', event)} placeholder="Obrigatória para trocar e-mail ou senha" /></label><label className="editor-field"><span>Nova senha</span><input type="password" autoComplete="new-password" value={form.password} onChange={(event) => update('password', event)} placeholder="Mínimo de 8 caracteres" /></label><label className="editor-field"><span>Confirme a nova senha</span><input type="password" autoComplete="new-password" value={form.password_confirmation} onChange={(event) => update('password_confirmation', event)} placeholder="Repita a nova senha" /></label></div></section>
       {error && <div className="inline-error profile-message">{error}</div>}{success && <div className="profile-success">✓ {success}</div>}
       <div className="profile-save-bar"><span>{changed ? 'Você tem alterações não salvas.' : 'Seus dados estão atualizados.'}</span><button className="primary-button" disabled={!changed || saving}>{saving ? 'Salvando…' : 'Salvar alterações'}<span>→</span></button></div>
     </form>}

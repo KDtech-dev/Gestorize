@@ -1,5 +1,5 @@
 import { getAxios } from '@configs/axios';
-import { ProdutoType, ResponseType } from '@context/types';
+import { ArrayResponseType, ProdutoType, ResponseType } from '@context/types';
 
 export type FormaPagamento = 'pix' | 'dinheiro' | 'debito' | 'credito';
 
@@ -33,13 +33,13 @@ export type VendaType = {
   itens: VendaItem[];
 };
 
-export const getVendas = async (): Promise<ResponseType<VendaType[]>> => {
-  const response = await getAxios().get('/vendas');
+export const getVendas = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<VendaType>> => {
+  const response = await getAxios().get('/vendas', { params: parametros });
   return response.data;
 };
 
-export const getMinhasVendas = async (): Promise<ResponseType<VendaType[]>> => {
-  const response = await getAxios().get('/vendas/minhas');
+export const getMinhasVendas = async (parametros?: Record<string, string | number>): Promise<ArrayResponseType<VendaType>> => {
+  const response = await getAxios().get('/vendas/minhas', { params: parametros });
   return response.data;
 };
 
@@ -54,9 +54,10 @@ export const estornarVenda = async (id: string, codigoAutorizador: string, senha
 export const registrarVenda = async (
   itens: Array<{ produto_id: string; quantidade: number }>,
   clienteId?: string | null,
-  opcoes?: { orcamentoId?: string | null; formaPagamento?: FormaPagamento; desconto?: number },
+  opcoes?: { orcamentoId?: string | null; formaPagamento?: FormaPagamento; desconto?: number; chave?: string },
 ): Promise<ResponseType<VendaType>> => {
   const response = await getAxios().post('/vendas', {
+    ...(opcoes?.chave ? { idempotency_key: opcoes.chave } : {}),
     itens,
     cliente_id: clienteId ?? null,
     orcamento_id: opcoes?.orcamentoId ?? null,

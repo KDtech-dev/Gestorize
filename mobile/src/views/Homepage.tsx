@@ -1,3 +1,4 @@
+import { formatarMoeda as moeda } from '@utils/moeda';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -12,9 +13,6 @@ import { useTheme } from '@context/ThemeContext';
 import { useAuth } from '@context/AuthContext';
 import { can, canAccessRoute, canSell } from '@utils/permissions';
 import { DashboardResumo, getDashboardResumo } from '@api/apiDashboard';
-import { getVendas, VendaType } from '@api/apiVendas';
-
-const moeda = (valor: number) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 const metricColors = {
   clientes: '#9333EA',
@@ -31,41 +29,28 @@ const Homepage = () => {
   const { colors, isDark } = useTheme();
   const { user } = useAuth();
   const podeVender = canSell(user);
-  const podeVerVendas = can(user, 'vendas.ver');
   const administradorGlobal = user?.role === 'admin' && !user?.organization_id;
   const [resumo, setResumo] = useState<DashboardResumo | null>(null);
-  const [vendas, setVendas] = useState<VendaType[]>([]);
-  const [vendasCarregadas, setVendasCarregadas] = useState(false);
   const [carregandoResumo, setCarregandoResumo] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
       let ativo = true;
       setCarregandoResumo(true);
-      Promise.allSettled([
-        administradorGlobal ? Promise.resolve(null) : getDashboardResumo(),
-        !administradorGlobal && podeVerVendas ? getVendas() : Promise.resolve(null),
-      ]).then(([resumoResult, vendasResult]) => {
-        if (!ativo) return;
-        setResumo(resumoResult.status === 'fulfilled' ? resumoResult.value : null);
-        setVendas(vendasResult.status === 'fulfilled' && vendasResult.value ? vendasResult.value.data ?? [] : []);
-        setVendasCarregadas(vendasResult.status === 'fulfilled');
-      }).finally(() => { if (ativo) setCarregandoResumo(false); });
+      (administradorGlobal ? Promise.resolve(null) : getDashboardResumo())
+        .then((dados) => { if (ativo) setResumo(dados); })
+        .catch(() => { if (ativo) setResumo(null); })
+        .finally(() => { if (ativo) setCarregandoResumo(false); });
 
       return () => { ativo = false; };
-    }, [podeVerVendas, administradorGlobal]),
+    }, [administradorGlobal]),
   );
 
-  const hoje = new Date();
-  const vendasHoje = vendas.filter((venda) => venda.status !== 'estornada' && (() => {
-    const data = new Date(venda.vendido_em);
-    return data.getFullYear() === hoje.getFullYear() && data.getMonth() === hoje.getMonth() && data.getDate() === hoje.getDate();
-  })());
-  const faturamentoHoje = vendasHoje.reduce((total, venda) => total + Number(venda.valor_total), 0);
+  const vendasHoje = resumo?.vendas_hoje;
 
   const metricas = [
-    { id: 'vendas', titulo: 'Vendas hoje', valor: vendasCarregadas ? vendasHoje.length : null, permissao: 'vendas.ver', icon: 'receipt-text-outline' as const, cores: metricColors.vendas, rodape: vendasCarregadas ? 'Vendas concluídas hoje' : 'Dados de vendas indisponíveis' },
-    { id: 'faturamento', titulo: 'Faturamento hoje', valor: vendasCarregadas ? faturamentoHoje : null, permissao: 'vendas.ver', icon: 'cash-multiple' as const, cores: metricColors.faturamento, formato: 'moeda' as const, rodape: vendasCarregadas ? 'Soma das vendas de hoje' : 'Dados de vendas indisponíveis' },
+    { id: 'vendas', titulo: 'Vendas hoje', valor: vendasHoje?.quantidade, permissao: 'vendas.ver', icon: 'receipt-text-outline' as const, cores: metricColors.vendas, rodape: vendasHoje ? 'Vendas concluídas hoje' : 'Dados de vendas indisponíveis' },
+    { id: 'faturamento', titulo: 'Faturamento hoje', valor: vendasHoje?.faturamento, permissao: 'vendas.ver', icon: 'cash-multiple' as const, cores: metricColors.faturamento, formato: 'moeda' as const, rodape: vendasHoje ? 'Soma das vendas de hoje' : 'Dados de vendas indisponíveis' },
     { id: 'clientes', titulo: 'Clientes cadastrados', valor: resumo?.clientes, permissao: 'clientes.ver', icon: 'account-group-outline' as const, cores: metricColors.clientes },
     { id: 'aprovados', titulo: 'Orçamentos aprovados', valor: resumo?.orcamentos_aprovados, permissao: 'orcamentos.ver', icon: 'check-decagram-outline' as const, cores: metricColors.aprovados },
     { id: 'pendentes', titulo: 'Orçamentos pendentes', valor: resumo?.orcamentos_pendentes, permissao: 'orcamentos.ver', icon: 'clock-outline' as const, cores: metricColors.pendentes },

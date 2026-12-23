@@ -7,7 +7,8 @@ use App\Http\Requests\FornecedorImagemRequest;
 use App\Http\Requests\StoreFornecedorRequest;
 use App\Http\Requests\UpdateFornecedorRequest;
 use App\Http\Resources\FornecedorResource;
-use App\Services\FornecedorImagemService;
+use App\Models\Fornecedor;
+use App\Services\AvatarService;
 use App\Services\FornecedorService;
 use App\Services\ResponseService;
 use Illuminate\Http\JsonResponse;
@@ -16,7 +17,7 @@ class FornecedorController extends Controller
 {
     public function __construct(
         private FornecedorService $service,
-        private FornecedorImagemService $imagemService,
+        private AvatarService $avatar,
     ) {}
 
     public function index(): JsonResponse
@@ -82,9 +83,10 @@ class FornecedorController extends Controller
     ): JsonResponse {
         return ResponseService::success(
             new FornecedorResource(
-                $this->imagemService->salvar(
-                    $id,
-                    $request->file('avatar')
+                $this->avatar->salvar(
+                    Fornecedor::findOrFail($id),
+                    $request->file('avatar'),
+                    'fornecedores',
                 )
             ),
             'Avatar do fornecedor atualizado com sucesso.'
@@ -95,7 +97,7 @@ class FornecedorController extends Controller
     {
         return ResponseService::success(
             new FornecedorResource(
-                $this->imagemService->remover($id)
+                $this->avatar->remover(Fornecedor::findOrFail($id))
             ),
             'Avatar do fornecedor removido com sucesso.'
         );

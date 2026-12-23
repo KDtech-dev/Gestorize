@@ -9,8 +9,9 @@ class ProdutoResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        return [
+        $podeVerCustos = $request->user()?->can('produtos.editar') ?? false;
 
+        return [
             'id' => $this->id,
             'nome' => $this->nome,
             'codigo_barras' => $this->codigo_barras,
@@ -18,8 +19,8 @@ class ProdutoResource extends JsonResource
             'etiqueta_status' => $this->etiqueta_status,
             'etiqueta_impressa_em' => $this->etiqueta_impressa_em,
             'descricao' => $this->descricao,
-            'preco_custo' => $this->preco_custo,
-            'porcentagem_lucro' => $this->porcentagem_lucro,
+            'preco_custo' => $this->when($podeVerCustos, $this->preco_custo),
+            'porcentagem_lucro' => $this->when($podeVerCustos, $this->porcentagem_lucro),
             'preco_venda' => $this->preco_venda,
             'estoque' => $this->estoque,
             'data_entrada' => $this->data_entrada,
@@ -31,6 +32,7 @@ class ProdutoResource extends JsonResource
             'unidade_medida_id' => $this->unidade_medida_id,
             'unidade_medida_titulo' => $this->unidadeMedida?->nome,
             'unidade_medida_sigla' => $this->unidadeMedida?->sigla,
+            'unidade_medida_permite_fracao' => (bool) $this->unidadeMedida?->permite_fracao,
             'imagem_principal' => $this->imagemPrincipal
                 ? new ProdutoImagemResource($this->imagemPrincipal)
                 : null,

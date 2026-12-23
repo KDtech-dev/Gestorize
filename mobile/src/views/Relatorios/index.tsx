@@ -1,3 +1,4 @@
+import { formatarMoeda as formatCurrency } from '@utils/moeda';
 import React, { useRef, useState, useCallback } from 'react';
 import {
   ActivityIndicator,
@@ -42,11 +43,6 @@ const escapeHtml = (value: string) => value
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#039;');
-
-const formatCurrency = (value: number) => value.toLocaleString('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-});
 
 const paymentLabels: Record<string, string> = {
   pix: 'Pix',
@@ -187,7 +183,7 @@ const Relatorios = ({ navigation }: Props) => {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -212,7 +208,6 @@ const Relatorios = ({ navigation }: Props) => {
     return () => { active = false; };
   }, [selectedPeriod]);
 
-  const moeda = formatCurrency;
   const dateRange = report
     ? `${formatarDataCurta(report.intervalo.inicio)} a ${formatarDataCurta(report.intervalo.fim)}`
     : undefined;
@@ -294,11 +289,11 @@ const Relatorios = ({ navigation }: Props) => {
         {report && reports && <>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Visão geral</Text>
           <View style={styles.metricsGrid}>
-            <MetricCard value={moeda(report.metricas.valor_orcado.valor)} change={report.metricas.valor_orcado.variacao} title="Valor em orçamentos" icon="currency-brl" iconColor={REPORT_METRIC_COLORS.orcamentos} />
+            <MetricCard value={formatCurrency(report.metricas.valor_orcado.valor)} change={report.metricas.valor_orcado.variacao} title="Valor em orçamentos" icon="currency-brl" iconColor={REPORT_METRIC_COLORS.orcamentos} />
             <MetricCard value={String(report.metricas.orcamentos.valor)} change={report.metricas.orcamentos.variacao} title="Orçamentos criados" icon="file-document-outline" iconColor={REPORT_METRIC_COLORS.orcamentos} />
             <MetricCard value={String(report.metricas.clientes.valor)} change={report.metricas.clientes.variacao} title="Clientes novos" icon="account-group" iconColor={REPORT_METRIC_COLORS.clientes} />
             <MetricCard value={String(report.metricas.vendas.valor)} change={report.metricas.vendas.variacao} title="Vendas concluídas" icon="cart-check" iconColor={REPORT_METRIC_COLORS.vendas} />
-            <MetricCard value={moeda(report.metricas.faturamento_vendas.valor)} change={report.metricas.faturamento_vendas.variacao} title="Faturamento de vendas" icon="cash-multiple" iconColor={REPORT_METRIC_COLORS.faturamento} />
+            <MetricCard value={formatCurrency(report.metricas.faturamento_vendas.valor)} change={report.metricas.faturamento_vendas.variacao} title="Faturamento de vendas" icon="cash-multiple" iconColor={REPORT_METRIC_COLORS.faturamento} />
             <MetricCard value={String(reports.produtos.totais.produtos)} change={null} title="Produtos novos no período" icon="package-variant" iconColor={REPORT_METRIC_COLORS.produtos} />
           </View>
         </>}
@@ -317,7 +312,7 @@ const Relatorios = ({ navigation }: Props) => {
             <ReportChart
               type="faturamento"
               data={{ labels: report.serie.rotulos_vendas, datasets: [{ data: report.serie.faturamento }] }}
-              total={`${moeda(report.totais.faturamento_vendas)} em faturamento líquido`}
+              total={`${formatCurrency(report.totais.faturamento_vendas)} em faturamento líquido`}
               dateRange={dateRange}
             />
             <View style={[styles.salesBreakdown, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -325,18 +320,18 @@ const Relatorios = ({ navigation }: Props) => {
               {report.totais.formas_pagamento.length ? report.totais.formas_pagamento.map((item) => (
                 <View key={item.forma} style={[styles.breakdownRow, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.breakdownLabel, { color: colors.text }]}>{formatPaymentLabel(item.forma)}</Text>
-                  <Text style={[styles.breakdownValue, { color: colors.muted }]}>{item.quantidade} · {moeda(item.valor)}</Text>
+                  <Text style={[styles.breakdownValue, { color: colors.muted }]}>{item.quantidade} · {formatCurrency(item.valor)}</Text>
                 </View>
               )) : <Text style={[styles.breakdownEmpty, { color: colors.muted }]}>Nenhuma venda registrada neste período.</Text>}
               <View style={[styles.breakdownRow, styles.breakdownLastRow]}>
                 <Text style={[styles.breakdownLabel, { color: colors.text }]}>Descontos concedidos</Text>
-                <Text style={[styles.breakdownValue, { color: colors.text }]}>{moeda(report.totais.descontos_vendas)}</Text>
+                <Text style={[styles.breakdownValue, { color: colors.text }]}>{formatCurrency(report.totais.descontos_vendas)}</Text>
               </View>
             </View>
 
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Orçamentos</Text>
             <View style={styles.metricsGrid}>
-              <MetricCard value={moeda(reports.movimentacao.totais.valor_orcado)} change={reports.movimentacao.metricas.valor_orcado.variacao} title="Valor orçado" icon="currency-brl" iconColor={REPORT_METRIC_COLORS.orcamentos} />
+              <MetricCard value={formatCurrency(reports.movimentacao.totais.valor_orcado)} change={reports.movimentacao.metricas.valor_orcado.variacao} title="Valor orçado" icon="currency-brl" iconColor={REPORT_METRIC_COLORS.orcamentos} />
               <MetricCard value={String(reports.orcamentos.totais.orcamentos)} change={reports.orcamentos.metricas.orcamentos.variacao} title="Criados no período" icon="file-document-outline" iconColor={REPORT_METRIC_COLORS.orcamentos} />
               <MetricCard value={String(reports.orcamentos.totais.aprovacoes)} change={null} title="Aprovados" icon="check-circle-outline" iconColor={REPORT_METRIC_COLORS.aprovados} />
               <MetricCard value={String(reports.orcamentos.totais.pendentes)} change={null} title="Pendentes" icon="clock-outline" iconColor={REPORT_METRIC_COLORS.pendentes} />
@@ -344,7 +339,7 @@ const Relatorios = ({ navigation }: Props) => {
             <ReportChart
               type="movimentacao"
               data={{ labels: reports.movimentacao.serie.rotulos, datasets: [{ data: reports.movimentacao.serie.valores }] }}
-              total={`${moeda(reports.movimentacao.totais.valor_orcado)} em orçamentos`}
+              total={`${formatCurrency(reports.movimentacao.totais.valor_orcado)} em orçamentos`}
               dateRange={dateRange}
             />
             <ReportChart

@@ -1,3 +1,9 @@
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
@@ -22,7 +28,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     const message = (typeof validationMessage === 'string' ? validationMessage : null)
       ?? payload?.message
       ?? 'Não foi possível concluir a solicitação.';
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   return payload as T;
 }
@@ -35,4 +41,10 @@ export type ApiEnvelope<T> = {
 
 export function unwrap<T>(payload: ApiEnvelope<T> | T): T {
   return (payload as ApiEnvelope<T>)?.data ?? (payload as T);
+}
+
+export function unwrapList<T>(payload: unknown): T[] {
+  let current = payload as { data?: unknown } | null | undefined;
+  for (let depth = 0; depth < 5 && current && !Array.isArray(current); depth++) current = current.data as typeof current;
+  return Array.isArray(current) ? current as T[] : [];
 }

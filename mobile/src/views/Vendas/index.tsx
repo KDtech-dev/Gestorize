@@ -1,4 +1,6 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { formatarMoeda as moeda } from '@utils/moeda';
+import { exibirQuantidade } from '@utils/quantidade';
+import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Text, List } from 'react-native-paper';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -7,6 +9,8 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Nav from '@components/utilities/Nav';
 import Button from '@components/botoes/Button';
 import { estornarVenda, getMinhasVendas, getVendas, VendaType } from '@api/apiVendas';
+import { DashboardResumo, getDashboardResumo } from '@api/apiDashboard';
+import { useListaPaginada } from '@hooks/useListaPaginada';
 import { useTheme } from '@context/ThemeContext';
 import { can, canSell } from '@utils/permissions';
 import { useAuth } from '@context/AuthContext';
@@ -14,8 +18,9 @@ import Toast from 'react-native-toast-message';
 import * as Print from 'expo-print';
 import { createSaleReceiptHtml, shareSaleReceipt } from '@utils/salesReceipt';
 
-const moeda = (valor: number | string | null | undefined) => Number(valor ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pagamentos: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito' };
+
+const SEM_FILTROS = {};
 
 export default function Vendas() {
   const navigation = useNavigation<any>();
@@ -23,11 +28,9 @@ export default function Vendas() {
   const { user } = useAuth();
   const podeVer = can(user, 'vendas.ver');
   const podeVender = canSell(user);
-  const [vendas, setVendas] = useState<VendaType[]>([]);
-  const [carregando, setCarregando] = useState(true);
+  const [resumo, setResumo] = useState<DashboardResumo['vendas_hoje'] | null>(null);
   const [erro, setErro] = useState('');
   const [abertaId, setAbertaId] = useState<string | undefined>();
-  const [hoje, setHoje] = useState(() => new Date());
   const [estornandoId, setEstornandoId] = useState('');
   const [returnTarget, setReturnTarget] = useState<VendaType | null>(null);
   const [returnBadgeCode, setReturnBadgeCode] = useState('');
@@ -35,45 +38,28 @@ export default function Vendas() {
   const [scannerVisivel, setScannerVisivel] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanEmAndamento = useRef(false);
-  const passwordInput = useRef<TextInput>(null);
+  const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  const autorizado = podeVer || podeVender;
+  const { itens: vendas, total, carregando, recarregar, carregarMais } = useListaPaginada<VendaType>(
+    podeVer ? getVendas : getMinhasVendas,
+    SEM_FILTROS,
+    (error) => setErro(error?.response?.data?.message ?? 'Não foi possível carregar o histórico de vendas.'),
+    autorizado,
+  );
 
   useFocusEffect(useCallback(() => {
     let ativo = true;
-    setHoje(new Date());
-    setCarregando(true);
-    if (!podeVer && !podeVender) {
-      setVendas([]);
-      setErro('Seu perfil não tem permissão para consultar as vendas.');
-      setCarregando(false);
-      return () => { ativo = false; };
-    }
-    (podeVer ? getVendas() : getMinhasVendas()).then((resposta) => {
-      if (ativo) {
-        const registros = (resposta.data ?? [])
-          .map((venda) => ({ venda, timestamp: Date.parse(venda.vendido_em) }))
-          .sort((a, b) => b.timestamp - a.timestamp)
-          .map(({ venda }) => venda);
-        setVendas(registros);
-        setErro('');
-      }
-    }).catch((error: any) => {
-      if (ativo) setErro(error?.response?.data?.message ?? 'Não foi possível carregar o histórico de vendas.');
-    }).finally(() => { if (ativo) setCarregando(false); });
+    setErro(autorizado ? '' : 'Seu perfil não tem permissão para consultar as vendas.');
+    if (autorizado) getDashboardResumo().then((dados) => { if (ativo) setResumo(dados.vendas_hoje); }).catch(() => { if (ativo) setResumo(null); });
     return () => { ativo = false; };
-  }, [podeVer, podeVender]));
+  }, [autorizado]));
 
-  const vendasHoje = useMemo(() => vendas.filter((venda) => venda.status !== 'estornada' && (() => {
-    const data = new Date(venda.vendido_em);
-    return data.getFullYear() === hoje.getFullYear() && data.getMonth() === hoje.getMonth() && data.getDate() === hoje.getDate();
-  })()), [vendas, hoje]);
-  const faturamento = vendasHoje.reduce((total, venda) => total + Number(venda.valor_total), 0);
-  const ticketMedio = vendasHoje.length ? faturamento / vendasHoje.length : 0;
-  const operadores = new Set(vendasHoje.map((venda) => venda.vendedor?.trim() || 'Operador não informado')).size;
   const indicadores = [
-    { label: 'Vendas hoje', value: String(vendasHoje.length), caption: 'Vendas concluídas hoje', icon: 'receipt-text-outline' as const },
-    { label: 'Faturamento', value: moeda(faturamento), caption: 'Soma das vendas de hoje', icon: 'cash-multiple' as const },
-    { label: 'Ticket médio', value: moeda(ticketMedio), caption: 'Valor médio por venda hoje', icon: 'chart-line' as const },
-    { label: 'Operadores', value: String(operadores), caption: 'Com vendas registradas hoje', icon: 'account-tie-outline' as const },
+    { label: 'Vendas hoje', value: resumo ? String(resumo.quantidade) : '—', caption: 'Vendas concluídas hoje', icon: 'receipt-text-outline' as const },
+    { label: 'Faturamento', value: resumo ? moeda(resumo.faturamento) : '—', caption: 'Soma das vendas de hoje', icon: 'cash-multiple' as const },
+    { label: 'Ticket médio', value: resumo ? moeda(resumo.quantidade ? resumo.faturamento / resumo.quantidade : 0) : '—', caption: 'Valor médio por venda hoje', icon: 'chart-line' as const },
+    { label: 'Operadores', value: resumo ? String(resumo.operadores.length) : '—', caption: 'Com vendas registradas hoje', icon: 'account-tie-outline' as const },
   ];
 
   const imprimirComprovante = async (venda: VendaType) => {
@@ -88,7 +74,6 @@ export default function Vendas() {
     const html = createSaleReceiptHtml(venda, user?.organization?.name ?? user?.organization_name ?? 'Loja', typeof logo === 'string' ? logo : null);
     try { await shareSaleReceipt(html, venda.id); }
     catch (error: any) {
-      console.error('Erro ao compartilhar o comprovante da venda:', error);
       Toast.show({ type: 'error', text1: 'Não foi possível compartilhar o comprovante', text2: error?.message ?? 'Tente novamente.' });
     }
   };
@@ -146,7 +131,7 @@ export default function Vendas() {
       <Text style={[styles.detailText, { color: colors.muted }]}>Vendedor: {venda.vendedor || 'Equipe'}</Text>
       <Text style={[styles.detailText, { color: colors.muted }]}>Pagamento: {venda.forma_pagamento ? pagamentos[venda.forma_pagamento] : 'Não informado'}</Text>
       {Number(venda.desconto ?? 0) > 0 ? <Text style={[styles.detailText, { color: colors.muted }]}>Desconto: {moeda(venda.desconto)}</Text> : null}
-      {venda.itens?.map((item) => <View key={item.id} style={[styles.itemRow, { borderColor: colors.border }]}><View style={styles.itemCopy}><Text style={[styles.itemName, { color: colors.text }]}>{item.produto_nome}</Text><Text style={[styles.detailText, { color: colors.muted }]}>{item.quantidade} × {moeda(item.preco_unitario)}</Text></View><Text style={[styles.itemTotal, { color: colors.text }]}>{moeda(item.subtotal)}</Text></View>)}
+      {venda.itens?.map((item) => <View key={item.id} style={[styles.itemRow, { borderColor: colors.border }]}><View style={styles.itemCopy}><Text style={[styles.itemName, { color: colors.text }]}>{item.produto_nome}</Text><Text style={[styles.detailText, { color: colors.muted }]}>{exibirQuantidade(item.quantidade)} × {moeda(item.preco_unitario)}</Text></View><Text style={[styles.itemTotal, { color: colors.text }]}>{moeda(item.subtotal)}</Text></View>)}
       <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colors.text }]}>Total da venda</Text><Text style={[styles.totalValue, { color: colors.primary }]}>{moeda(venda.valor_total)}</Text></View>
       <View style={styles.historyActions}>
         <Button title="Imprimir comprovante" variant="outlined" onPress={() => void imprimirComprovante(venda)} />
@@ -165,13 +150,13 @@ export default function Vendas() {
     <View style={styles.metrics}>
       {indicadores.map((item) => <View key={item.label} style={[styles.metricCard, { backgroundColor: colors.surface, borderColor: colors.border, shadowColor: isDark ? '#ffffff' : '#000000' }]}>
         <View style={styles.metricTop}><View style={[styles.metricIcon, { backgroundColor: `${colors.primary}20` }]}><MaterialCommunityIcons name={item.icon} size={19} color={colors.primary} /></View></View>
-        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.metricValue, { color: colors.text }]}>{carregando ? '—' : item.value}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} style={[styles.metricValue, { color: colors.text }]}>{item.value}</Text>
         <Text style={[styles.metricLabel, { color: colors.muted }]}>{item.label}</Text>
         <Text style={[styles.metricCaption, { color: colors.muted }]}>{item.caption}</Text>
       </View>)}
     </View>
     <View style={[styles.panelHeading, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View><Text style={[styles.heading, { color: colors.text }]}>{podeVer ? 'Histórico de vendas' : 'Minhas vendas'}</Text><Text style={[styles.subtitle, { color: colors.muted }]}>{vendas.length} registros</Text></View>
+      <View><Text style={[styles.heading, { color: colors.text }]}>{podeVer ? 'Histórico de vendas' : 'Minhas vendas'}</Text><Text style={[styles.subtitle, { color: colors.muted }]}>{total} registros</Text></View>
       {carregando ? <ActivityIndicator color={colors.primary} /> : null}
     </View>
     {erro ? <Text style={[styles.error, { color: colors.error }]}>{erro}</Text> : null}
@@ -184,8 +169,12 @@ export default function Vendas() {
       keyExtractor={(venda) => venda.id}
       renderItem={renderVenda}
       ListHeaderComponent={cabecalhoHistorico}
-      ListEmptyComponent={!carregando && !erro ? <Text style={[styles.empty, { color: colors.muted }]}>Ainda não há vendas registradas.</Text> : null}
+      ListEmptyComponent={!carregando && !erro ? <Text style={[styles.empty, { color: colors.muted }]}>Ainda não há vendas registradas.</Text> : undefined}
       contentContainerStyle={styles.content}
+      refreshing={carregando}
+      onRefresh={() => { setErro(''); recarregar(); }}
+      onEndReached={carregarMais}
+      onEndReachedThreshold={0.45}
       initialNumToRender={8}
       maxToRenderPerBatch={8}
       windowSize={7}
@@ -238,5 +227,5 @@ const styles = StyleSheet.create({
   metricValue: { fontSize: 22, fontWeight: 'bold', marginBottom: 3 }, metricCaption: { fontSize: 10, lineHeight: 14, fontWeight: '700' }, panelHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 14, padding: 15 }, heading: { fontSize: 20, fontWeight: '900' },
   empty: { paddingVertical: 20, paddingHorizontal: 4, fontSize: 16 }, error: { paddingVertical: 14, fontSize: 16 }, saleAccordion: { borderWidth: 1, borderRadius: 18, marginBottom: 11, paddingVertical: 8, paddingHorizontal: 8, overflow: 'hidden', shadowRadius: 10, elevation: 3 }, saleIconCircle: { width: 54, height: 54, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, saleTitle: { fontSize: 16, lineHeight: 21, fontWeight: '800' }, saleDescription: { fontSize: 12, lineHeight: 18 }, details: { padding: 15, borderTopWidth: StyleSheet.hairlineWidth, gap: 10 }, detailText: { fontSize: 16, lineHeight: 23 },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth }, itemCopy: { flex: 1, gap: 4 }, itemName: { fontSize: 17, lineHeight: 23, fontWeight: '700' }, itemTotal: { fontSize: 16, fontWeight: '800' }, totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }, totalLabel: { fontSize: 16, fontWeight: '800' }, totalValue: { fontSize: 21, fontWeight: '900' }, historyActions: { gap: 8, marginTop: 8 }, voidStatus: { fontSize: 14, fontWeight: '900' },
-  dialogBackdrop: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }, authorizationCard: { gap: 13, padding: 20, borderRadius: 18, borderWidth: 1 }, authorizationTitle: { fontSize: 20, fontWeight: '900' }, authorizationDescription: { fontSize: 13, lineHeight: 19 }, authorizationInput: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 13, fontSize: 15 }, scanBadgeButton: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, scanBadgeText: { fontSize: 14, fontWeight: '800' }, cameraScreen: { flex: 1, backgroundColor: '#000' }, cameraOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'space-around', padding: 28 }, cameraTitle: { color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center', backgroundColor: '#0009', padding: 12, borderRadius: 12 }, scanFrame: { width: '88%', height: 180, borderWidth: 3, borderColor: '#FACC15', borderRadius: 20 },
+  dialogBackdrop: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }, authorizationCard: { gap: 13, padding: 20, borderRadius: 18, borderWidth: 1 }, authorizationTitle: { fontSize: 20, fontWeight: '900' }, authorizationDescription: { fontSize: 13, lineHeight: 19 }, authorizationInput: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 13, fontSize: 15 }, scanBadgeButton: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, scanBadgeText: { fontSize: 14, fontWeight: '800' }, cameraScreen: { flex: 1, backgroundColor: '#000' }, cameraOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'space-around', padding: 28 }, cameraTitle: { color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center', backgroundColor: '#0009', padding: 12, borderRadius: 12 }, scanFrame: { width: '88%', height: 180, borderWidth: 3, borderColor: '#FACC15', borderRadius: 20 },
 });

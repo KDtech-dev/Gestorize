@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "00901d17ff3949ff6877c93184f5cd8a",
+    "content-hash": "4e2278f9043addbb9c6f59119846e8a6",
     "packages": [
         {
             "name": "brick/math",
@@ -652,73 +652,6 @@
             ],
             "time": "2025-12-03T09:33:47+00:00",
             "published-time": "2025-12-03T09:37:01+00:00"
-        },
-        {
-            "name": "godruoyi/php-snowflake",
-            "version": "3.2.2",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/godruoyi/php-snowflake.git",
-                "reference": "1f32d0a27bb88adb66e7bdeb93579d5aed2ddd71"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/godruoyi/php-snowflake/zipball/1f32d0a27bb88adb66e7bdeb93579d5aed2ddd71",
-                "reference": "1f32d0a27bb88adb66e7bdeb93579d5aed2ddd71",
-                "shasum": ""
-            },
-            "require": {
-                "php-64bit": ">=8.1"
-            },
-            "require-dev": {
-                "ext-redis": "*",
-                "ext-swoole": "*",
-                "illuminate/contracts": "^10.0 || ^11.0",
-                "laravel/pint": "^1.10",
-                "phpstan/phpstan": "^1.10",
-                "phpunit/phpunit": "^10",
-                "predis/predis": "^2.0"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Godruoyi\\Snowflake\\": "src"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Godruoyi",
-                    "email": "g@godruoyi.com"
-                }
-            ],
-            "description": "An ID Generator for PHP based on Snowflake Algorithm (Twitter announced).",
-            "homepage": "https://github.com/godruoyi/php-snowflake",
-            "keywords": [
-                "Unique ID",
-                "laravel snowflake",
-                "order id",
-                "php snowflake",
-                "php sonyflake",
-                "php unique id",
-                "snowflake algorithm",
-                "sonyflake",
-                "unique order id"
-            ],
-            "support": {
-                "issues": "https://github.com/godruoyi/php-snowflake/issues",
-                "source": "https://github.com/godruoyi/php-snowflake/tree/3.2.2"
-            },
-            "funding": [
-                {
-                    "url": "https://images.godruoyi.com/wechat.png",
-                    "type": "custom"
-                }
-            ],
-            "time": "2026-01-31T07:38:00+00:00"
         },
         {
             "name": "graham-campbell/result-type",

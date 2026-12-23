@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { trustedClientIp } from '@/lib/clientIp';
+import { isTrustedRequest } from '@/lib/requestOrigin';
 
 const TOKEN_COOKIE = 'gestorize_session';
 const COOKIE_TTL_SECONDS = 3 * 60 * 60;
@@ -11,6 +13,10 @@ const apiUrl = () => {
 };
 
 async function proxy(request: NextRequest, context: RouteContext) {
+  if (!isTrustedRequest(request.method, request.headers)) {
+    return NextResponse.json({ success: false, message: 'Origem da requisição não permitida.' }, { status: 403 });
+  }
+
   const { path } = await context.params;
   const endpoint = path.map(encodeURIComponent).join('/');
   const target = new URL(`${apiUrl()}/${endpoint}`);
@@ -22,8 +28,8 @@ async function proxy(request: NextRequest, context: RouteContext) {
   const headers = new Headers({ Accept: 'application/json' });
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('Content-Type', contentType);
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  if (forwardedFor) headers.set('X-Forwarded-For', forwardedFor);
+  const clientIp = trustedClientIp(request.headers);
+  if (clientIp) headers.set('X-Forwarded-For', clientIp);
 
   const token = request.cookies.get(TOKEN_COOKIE)?.value;
   if (token) headers.set('Authorization', `Bearer ${token}`);

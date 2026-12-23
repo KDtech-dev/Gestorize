@@ -1,3 +1,4 @@
+import { formatarCnpj, limparCnpj } from "@utils/documentos";
 import Avatar from "@components/Avatar";
 import Nav from "@components/utilities/Nav";
 import EditableTextCard from "@components/EditableTextCard";
@@ -23,7 +24,7 @@ import { clienteSchema } from "@schemas/ClienteSchema";
 import { createCliente, deleteCliente, getCliente, removeClienteAvatar, updateCliente, updateClienteAvatar } from "@api/apiClientes";
 import Toast from "react-native-toast-message";
 import DialogConfirmarAcao from "@components/dialogs/DialogConfirmarAcao";
-import { dateFromApi, formatCep, formatCnpj, formatCpf, formatDate, formatRg, formatTelefone, normalizeGenero, onlyLetters, onlyLettersAndNumbers, onlyNumbers } from "@core/utils/format";
+import { dateFromApi, formatCep, formatCpf, formatDate, formatRg, formatTelefone, normalizeGenero, onlyLetters, onlyLettersAndNumbers, onlyNumbers } from "@core/utils/format";
 import Button from "@components/botoes/Button";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { InputError } from "@components/InputError";
@@ -733,13 +734,11 @@ export default function NovoCliente() {
                                         <EditableTextCard
                                             label="CNPJ"
                                             placeholder="00.000.000/0000-00"
-                                            value={formatCnpj(value ?? "")}
+                                            value={formatarCnpj(value ?? "")}
                                             editable={true}
-                                            tipo="number"
+                                            tipo="string"
                                             onChangeText={(text) => {
-                                                const cnpj = onlyNumbers(text, 14);
-
-                                                onChange(cnpj);
+                                                onChange(limparCnpj(text));
                                             }}
                                         />
 
@@ -1035,7 +1034,7 @@ export default function NovoCliente() {
                         variant="contained"
                         color="primary"
                         disabled={(isEditar && !isDirty && !avatarAlterado) || saving}
-                        onPress={handleSubmit(onSubmit, avisarErrosValidacao)}
+                        onPress={() => void handleSubmit(onSubmit, avisarErrosValidacao)()}
                     />}
 
                     {isEditar && podeExcluir && (

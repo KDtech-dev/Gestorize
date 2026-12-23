@@ -5,11 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\BelongsToOrganization;
 
 class ClientePf extends Model
 {
-    use HasUuids, HasFactory, BelongsToOrganization;
+    use Auditavel, HasUuids, HasFactory, BelongsToOrganization;
 
     protected $table = 'clientes_pf';
 

@@ -80,8 +80,6 @@ export default function FirstAccessPasswordPage() {
         <h1>Gestorize</h1>
         <p>O seu sistema de gestão empresarial</p>
       </header>
-
-      {/* Painel institucional à direita */}
       <section className="login-aside login-aside-right">
         <div className="brand brand-light">
           <Image
@@ -107,8 +105,6 @@ export default function FirstAccessPasswordPage() {
           Uma experiência integrada ao aplicativo Gestorize.
         </div>
       </section>
-
-      {/* Formulário à esquerda */}
       <section className="login-form-wrap">
         <form className="login-card" onSubmit={submit}>
           <div className="mobile-brand brand">

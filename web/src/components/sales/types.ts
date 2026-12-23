@@ -20,6 +20,6 @@ export type Sale = {
 export type OperatorSummary = { name: string; count: number; total: number };
 
 export const paymentLabels: Record<PaymentMethod, string> = { pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito' };
-export const money = (value: unknown) => Number(value ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export { money } from '@/lib/money';
 export const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 export const panelSx = { border: '1px solid var(--line)', borderRadius: '14px', bgcolor: 'var(--card)', color: 'var(--ink)', boxShadow: '0 4px 16px #0f172a08' };

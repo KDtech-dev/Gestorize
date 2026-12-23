@@ -60,7 +60,7 @@ export default function TrocarSenhaPrimeiroAcesso({ navigation }: Props) {
           {field('current_password', 'Senha inicial *', 'Digite a senha recebida')}
           {field('password', 'Nova senha *', 'Pelo menos 8 caracteres')}
           {field('password_confirmation', 'Confirme a nova senha *', 'Digite a nova senha novamente')}
-          <Button title={saving ? 'Atualizando...' : 'Salvar nova senha'} onPress={handleSubmit(submit)} disabled={saving} />
+          <Button title={saving ? 'Atualizando...' : 'Salvar nova senha'} onPress={() => void handleSubmit(submit)()} disabled={saving} />
           {saving ? <ActivityIndicator color={colors.primary} /> : null}
         </View>
       </View>

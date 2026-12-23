@@ -28,8 +28,6 @@ export function UserMenu({ name, email, role, imageUrl, signOut }: { name: strin
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={openMenu}
-        onMouseEnter={openMenu}
-        onFocus={(event) => setAnchorEl(event.currentTarget)}
         sx={{ borderRadius: 1.5, px: 1.25, py: 0.75, font: 'inherit' }}
       >
         <UserAvatar name={name} imageUrl={imageUrl} className="top-avatar" />

@@ -6,23 +6,22 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { Alert, Box, Button, ButtonBase, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { canSell, useAuth } from '@/context/AuthContext';
-import { apiFetch } from '@/lib/api';
-import { SalesCheckout, type DiscountMode, type SaleCustomer, type SaleQuote } from '@/components/sales/SalesCheckout';
+import { ApiError, apiFetch, unwrapList } from '@/lib/api';
+import { money } from '@/lib/money';
+import { applyDiscount, type DiscountMode } from '@/lib/discount';
+import { SalesCheckout, type SaleCustomer, type SaleQuote } from '@/components/sales/SalesCheckout';
 import type { PaymentMethod } from '@/components/sales/types';
 import { useToast } from '@/context/ToastContext';
+import { formatQuantity, receiptLines, roundQuantity } from '@/lib/quantity';
 import { printSaleReceipt } from '@/lib/salesReceipt';
+import { newUuid } from '@/lib/uuid';
+import { CartQuantity } from '@/components/sales/CartQuantity';
 
-type Product = { id: string; nome: string; codigo_barras?: string; preco_venda: number | string; estoque: number };
+type Product = { id: string; nome: string; codigo_barras?: string; preco_venda: number | string; estoque: number; unidade_medida_permite_fracao?: boolean };
 type Customer = SaleCustomer;
 type Quote = SaleQuote & { itens: Array<SaleQuote['itens'][number] & { produto?: Product | null }> };
 type Sale = { id: string; usuario_id?: string; valor_total: number | string; desconto?: number | string; vendido_em: string; vendedor?: string; cliente_nome?: string; cliente_id?: string | null; orcamento_id?: string | null; forma_pagamento?: PaymentMethod | null; status?: 'concluida' | 'estornada'; itens?: Array<{ id: string; produto_id?: string | null; produto_nome: string; quantidade: number; preco_unitario: number | string; subtotal: number | string }> };
 type CartRow = { produto: Product; quantidade: number; precoUnitario?: number };
-
-function list<T>(payload: unknown): T[] {
-  let node = payload as { data?: unknown };
-  for (let i = 0; i < 3 && node && !Array.isArray(node); i++) node = node.data as typeof node;
-  return Array.isArray(node) ? node as T[] : [];
-}
 
 function record<T>(payload: unknown): T | null {
   let node = payload as { data?: unknown; id?: unknown };
@@ -30,7 +29,6 @@ function record<T>(payload: unknown): T | null {
   return node && node.id ? node as T : null;
 }
 
-const money = (value: unknown) => Number(value ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const panelSx = { border: '1px solid var(--line)', borderRadius: '14px', bgcolor: 'var(--card)', color: 'var(--ink)', boxShadow: '0 5px 18px #0f172a0a' };
 
 export function SalesDesk() {
@@ -39,6 +37,7 @@ export function SalesDesk() {
   const returnedSaleId = searchParams.get('retomar');
   const { can, user } = useAuth();
   const canDiscount = can('vendas.desconto');
+  const maxDiscountPercent = user?.desconto_maximo_percentual ?? 100;
   const { showToast } = useToast();
   const [receipt, setReceipt] = useState<Sale | null>(null);
   const [returnTarget, setReturnTarget] = useState<Sale | null>(null);
@@ -46,13 +45,13 @@ export function SalesDesk() {
   const [returnBadgeCode, setReturnBadgeCode] = useState('');
   const [returnPassword, setReturnPassword] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [cart, setCart] = useState<CartRow[]>([]);
   const [search, setSearch] = useState('');
   const [showResults, setShowResults] = useState(false);
-  const [customerId, setCustomerId] = useState('');
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const customerId = selectedCustomer?.id ?? '';
   const [quoteId, setQuoteId] = useState('');
   const [discountMode, setDiscountMode] = useState<DiscountMode>('percent');
   const [discountInput, setDiscountInput] = useState('');
@@ -65,41 +64,38 @@ export function SalesDesk() {
   const [dateLabel, setDateLabel] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchValueRef = useRef('');
+  const saleKeyRef = useRef(newUuid());
   const scanTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scanKeysRef = useRef({ lastAt: 0, rapidKeys: 0 });
 
+  const salesPath = can('vendas.ver') ? '/vendas' : '/vendas/minhas';
+
   const load = async () => {
-    const [productData, salesData, customerData, quoteData] = await Promise.all([
-      apiFetch<unknown>('/produtos'), can('vendas.ver') ? apiFetch<unknown>('/vendas') : canSell(user) ? apiFetch<unknown>('/vendas/minhas') : Promise.resolve([]),
-      can('clientes.ver') ? apiFetch<unknown>('/clientes') : Promise.resolve([]),
-      can('orcamentos.ver') ? apiFetch<unknown>('/orcamentos') : Promise.resolve([]),
+    const [productData, salesData, quoteData] = await Promise.all([
+      apiFetch<unknown>('/produtos'),
+      can('vendas.ver') || canSell(user) ? apiFetch<unknown>(`${salesPath}?por_pagina=30`) : Promise.resolve([]),
+      can('orcamentos.ver') ? apiFetch<unknown>('/orcamentos?vendavel=1') : Promise.resolve([]),
     ]);
-    const loadedSales = list<Sale>(salesData);
-    const loadedProducts = list<Product>(productData);
-    const loadedCustomers = list<Customer>(customerData);
-    const loadedQuotes = list<Quote>(quoteData);
-    const soldQuoteIds = new Set(loadedSales.filter((sale) => sale.status !== 'estornada').map((sale) => sale.orcamento_id).filter((id): id is string => Boolean(id)));
+    const loadedProducts = unwrapList<Product>(productData);
     setProducts(loadedProducts);
-    setSales(loadedSales);
-    setCustomers(loadedCustomers);
-    const available = loadedQuotes.filter((quote) => quote.status === 'aprovado' && !soldQuoteIds.has(quote.id));
-    setQuotes(available);
-    return { sales: loadedSales, products: loadedProducts, customers: loadedCustomers, quotes: available };
+    setSales(unwrapList<Sale>(salesData));
+    setQuotes(unwrapList<Quote>(quoteData));
+    return loadedProducts;
   };
 
   useEffect(() => {
     setDateLabel(new Date().toLocaleDateString('pt-BR'));
-    load().then((data) => {
+    load().then(async (loadedProducts) => {
       if (!returnedSaleId) return;
-      const sale = data.sales.find((item) => item.id === returnedSaleId && item.status === 'estornada');
+      const sale = unwrapList<Sale>(await apiFetch<unknown>(`${salesPath}?id=${encodeURIComponent(returnedSaleId)}`)).find((item) => item.status === 'estornada');
       if (!sale) throw new Error('A venda estornada não foi encontrada para recuperar o carrinho.');
       const rows = (sale.itens ?? []).map((item) => {
-        const product = data.products.find((candidate) => candidate.id === item.produto_id);
+        const product = loadedProducts.find((candidate) => candidate.id === item.produto_id);
         return product ? { produto: product, quantidade: Number(item.quantidade), precoUnitario: sale.orcamento_id ? Number(item.preco_unitario) : undefined } : null;
       });
       if (rows.some((row) => row === null)) throw new Error('Não foi possível localizar todos os produtos da venda estornada.');
       setCart(rows as CartRow[]);
-      setCustomerId(sale.cliente_id ?? '');
+      setSelectedCustomer(sale.cliente_id ? { id: sale.cliente_id, nome: sale.cliente_nome ?? 'Cliente' } : null);
       setQuoteId(sale.orcamento_id ?? '');
       setDiscountMode('amount');
       setDiscountInput(Number(sale.desconto ?? 0).toFixed(2));
@@ -122,15 +118,14 @@ export function SalesDesk() {
   const rowPrice = (row: CartRow) => row.precoUnitario ?? Number(row.produto.preco_venda);
   const subtotal = cart.reduce((sum, row) => sum + rowPrice(row) * row.quantidade, 0);
   const rawDiscount = canDiscount ? Math.max(0, Number(discountInput) || 0) : 0;
-  const appliedPercentage = Math.min(rawDiscount, 100);
-  const appliedDiscount = Math.min(subtotal, discountMode === 'percent' ? subtotal * appliedPercentage / 100 : rawDiscount);
+  const appliedPercentage = Math.min(rawDiscount, maxDiscountPercent);
+  const appliedDiscount = applyDiscount(cart.map((row) => ({ price: rowPrice(row), quantity: row.quantidade })), discountMode, rawDiscount, maxDiscountPercent);
   const total = Math.max(0, subtotal - appliedDiscount);
   const discountDescription = discountMode === 'percent'
     ? `${appliedPercentage.toLocaleString('pt-BR')}% · ${money(appliedDiscount)}`
     : money(appliedDiscount);
   const itemCount = cart.reduce((sum, item) => sum + item.quantidade, 0);
   const selectedQuote = quotes.find((quote) => quote.id === quoteId);
-  const selectedCustomer = customers.find((customer) => customer.id === customerId) ?? null;
   const availableQuotes = quotes.filter((quote) => !customerId || quote.cliente_id === customerId);
   const quoteItemsComplete = !selectedQuote || cart.length === selectedQuote.itens.length;
   const quoteStockAvailable = cart.every((row) => row.quantidade <= row.produto.estoque);
@@ -138,8 +133,8 @@ export function SalesDesk() {
   const addProduct = (product: Product) => {
     setCart((current) => {
       const existing = current.find((row) => row.produto.id === product.id);
-      if (existing) return current.map((row) => row.produto.id === product.id ? { ...row, quantidade: Math.min(row.quantidade + 1, product.estoque) } : row);
-      return [...current, { produto: product, quantidade: 1 }];
+      if (existing) return current.map((row) => row.produto.id === product.id ? { ...row, quantidade: roundQuantity(Math.min(row.quantidade + 1, product.estoque)) } : row);
+      return [...current, { produto: product, quantidade: Math.min(1, product.estoque) }];
     });
     searchValueRef.current = '';
     setSearch(''); setShowResults(false); setError('');
@@ -211,7 +206,11 @@ export function SalesDesk() {
     }, 180);
   }
 
-  const changeQuantity = (productId: string, delta: number) => setCart((items) => items.map((item) => item.produto.id === productId ? { ...item, quantidade: Math.min(item.produto.estoque, Math.max(1, item.quantidade + delta)) } : item));
+  const setQuantity = (productId: string, quantity: number) => setCart((items) => items.map((item) => item.produto.id === productId ? { ...item, quantidade: roundQuantity(quantity) } : item));
+  const changeQuantity = (row: CartRow, delta: number) => {
+    const next = row.quantidade + delta;
+    setQuantity(row.produto.id, Math.min(row.produto.estoque, next > 0 ? next : row.quantidade));
+  };
 
   const selectQuote = (id: string) => {
     setQuoteId(id);
@@ -237,14 +236,14 @@ export function SalesDesk() {
     }
     const cartRows = [...groupedRows.values()].map(({ total: _total, ...row }) => row);
     setCart(cartRows);
-    setCustomerId(quote.cliente_id);
+    setSelectedCustomer(quote.cliente ?? { id: quote.cliente_id, nome: 'Cliente do orçamento' });
     if (quoteRows.length !== quote.itens.length) setError('Um ou mais produtos deste orçamento não estão disponíveis para venda.');
     else if (cartRows.some((row) => row.quantidade > row.produto.estoque)) setError('O estoque atual não cobre todos os itens do orçamento selecionado.');
   };
 
   const selectCustomer = (customer: Customer | null) => {
     const nextCustomerId = customer?.id ?? '';
-    setCustomerId(nextCustomerId);
+    setSelectedCustomer(customer);
     if (quoteId && quotes.find((quote) => quote.id === quoteId)?.cliente_id !== nextCustomerId) {
       setQuoteId('');
       setCart([]);
@@ -255,14 +254,18 @@ export function SalesDesk() {
     if (!cart.length || !canSell(user)) return;
     setBusy(true); setError('');
     try {
-      const payload = await apiFetch<unknown>('/vendas', { method: 'POST', body: JSON.stringify({ cliente_id: customerId || null, orcamento_id: quoteId || null, forma_pagamento: paymentMethod, desconto: appliedDiscount, itens: cart.map(({ produto, quantidade }) => ({ produto_id: produto.id, quantidade })) }) });
+      const payload = await apiFetch<unknown>('/vendas', { method: 'POST', body: JSON.stringify({ idempotency_key: saleKeyRef.current, cliente_id: customerId || null, orcamento_id: quoteId || null, forma_pagamento: paymentMethod, desconto: appliedDiscount, itens: cart.map(({ produto, quantidade }) => ({ produto_id: produto.id, quantidade })) }) });
       const sale = record<Sale>(payload);
       if (!sale) throw new Error('Venda registrada, mas não foi possível montar o comprovante.');
       setReceipt(sale);
+      saleKeyRef.current = newUuid();
       showToast('Venda registrada com sucesso. O estoque foi atualizado.', 'success');
-      setCart([]); setCustomerId(''); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setPaymentMethod('pix');
+      setCart([]); setSelectedCustomer(null); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setPaymentMethod('pix');
       load().catch(() => showToast('Venda registrada. Não foi possível atualizar o histórico agora.', 'warning'));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Não foi possível registrar a venda.'); }
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 409) saleKeyRef.current = newUuid();
+      setError(reason instanceof Error ? reason.message : 'Não foi possível registrar a venda.');
+    }
     finally { setBusy(false); }
   }
 
@@ -327,7 +330,7 @@ export function SalesDesk() {
               </ButtonBase>
               <Collapse in={expanded === sale.id}><Box sx={{ pl: 4, pb: 1.25 }}>
                 {sale.status === 'estornada' && <Typography sx={{ mb: 0.75, color: 'error.main', fontSize: 12, fontWeight: 700 }}>Venda estornada</Typography>}
-                {sale.itens?.map((item) => <Stack key={item.id} direction="row" sx={{ justifyContent: 'space-between', gap: 1, py: 0.5, color: 'var(--muted)', fontSize: 11 }}><span>{item.produto_nome} × {item.quantidade}</span><span>{money(item.subtotal)}</span></Stack>)}
+                {sale.itens?.map((item) => <Stack key={item.id} direction="row" sx={{ justifyContent: 'space-between', gap: 1, py: 0.5, color: 'var(--muted)', fontSize: 11 }}><span>{item.produto_nome} × {formatQuantity(item.quantidade)}</span><span>{money(item.subtotal)}</span></Stack>)}
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1 }}>
                   <Button size="small" variant="outlined" startIcon={<Icon icon="mdi:printer-outline" />} onClick={() => printReceipt(sale)}>Imprimir comprovante</Button>
                   {canSell(user) && sale.status !== 'estornada' && <Button size="small" variant="outlined" color="error" startIcon={<Icon icon="mdi:keyboard-return" />} onClick={() => setReturnTarget(sale)}>Retornar venda</Button>}
@@ -350,7 +353,7 @@ export function SalesDesk() {
                 <Icon icon="mdi:package-variant-closed" width={23} height={23} color="#1d4ed8" />
                 <Box sx={{ minWidth: 0, flex: 1, ml: 1.25, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                   <Typography sx={{ fontSize: 15, fontWeight: 700 }}>{product.nome}</Typography>
-                  <Typography sx={{ color: 'var(--muted)', fontSize: 13 }}>Cód. {product.codigo_barras || '—'} · Estoque: {product.estoque}</Typography>
+                  <Typography sx={{ color: 'var(--muted)', fontSize: 13 }}>Cód. {product.codigo_barras || '—'} · Estoque: {formatQuantity(product.estoque)}</Typography>
                 </Box>
                 <Typography sx={{ mr: 1, fontSize: 15, fontWeight: 700 }}>{money(product.preco_venda)}</Typography>
                 <Icon icon="mdi:plus-circle-outline" width={19} height={19} color="#1d4ed8" />
@@ -362,18 +365,18 @@ export function SalesDesk() {
           <Box sx={{ flex: 1, minHeight: 240, border: '1px solid var(--line)', borderRadius: '11px', overflow: 'hidden', bgcolor: 'var(--card)' }}>
             <Stack direction="row" sx={{ minHeight: 58, px: 1.75, alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid var(--line)' }}>
               <Typography sx={{ fontSize: 17, fontWeight: 800 }}>Produtos da venda</Typography>
-              <Typography sx={{ color: 'var(--muted)', fontSize: 14 }}>{cart.length} itens · {itemCount} unidades</Typography>
+              <Typography sx={{ color: 'var(--muted)', fontSize: 14 }}>{cart.length} itens · {formatQuantity(itemCount)} no total</Typography>
             </Stack>
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr) 88px 92px 30px', md: '36px minmax(0,1fr) 104px 120px 120px 28px' }, alignItems: 'center', minHeight: 40, px: 1.5, bgcolor: 'color-mix(in srgb, var(--primary) 8%, var(--card))', color: 'var(--muted)', fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr) 108px 92px 30px', md: '36px minmax(0,1fr) 124px 120px 120px 28px' }, alignItems: 'center', minHeight: 40, px: 1.5, bgcolor: 'color-mix(in srgb, var(--primary) 8%, var(--card))', color: 'var(--muted)', fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.4 }}>
               <Box sx={{ display: { xs: 'none', md: 'block' } }}>#</Box><Box>Produto</Box><Box sx={{ textAlign: 'center' }}>Qtd.</Box><Box sx={{ display: { xs: 'none', md: 'block' }, textAlign: 'right' }}>Valor unit.</Box><Box sx={{ textAlign: 'right' }}>Subtotal</Box><Box />
             </Box>
-            {cart.map((row, index) => { const { produto, quantidade } = row; return <Box key={`${produto.id}-${index}`} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr) 88px 92px 30px', md: '36px minmax(0,1fr) 104px 120px 120px 28px' }, alignItems: 'center', gap: 0.5, minHeight: 72, px: 1.5, borderBottom: '1px solid var(--line)', '&:nth-of-type(even)': { bgcolor: 'color-mix(in srgb, var(--surface-soft) 55%, var(--card))' } }}>
+            {cart.map((row, index) => { const { produto, quantidade } = row; return <Box key={`${produto.id}-${index}`} sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr) 108px 92px 30px', md: '36px minmax(0,1fr) 124px 120px 120px 28px' }, alignItems: 'center', gap: 0.5, minHeight: 72, px: 1.5, borderBottom: '1px solid var(--line)', '&:nth-of-type(even)': { bgcolor: 'color-mix(in srgb, var(--surface-soft) 55%, var(--card))' } }}>
               <Typography sx={{ display: { xs: 'none', md: 'block' }, color: 'var(--muted)', fontSize: 13 }}>{String(index + 1).padStart(2, '0')}</Typography>
               <Box sx={{ minWidth: 0 }}><Typography sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 16, fontWeight: 700 }}>{produto.nome}</Typography><Typography sx={{ color: 'var(--muted)', fontSize: 13 }}>Cód. {produto.codigo_barras || '—'}</Typography></Box>
               <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'center', gap: 0.3, px: 0.25, py: 0.2, border: '1px solid #bfdbfe', borderRadius: 99 }}>
-                {!quoteId && <IconButton size="small" aria-label={`Diminuir quantidade de ${produto.nome}`} onClick={() => changeQuantity(produto.id, -1)} sx={{ width: 22, height: 22, color: '#1d4ed8', fontSize: 14 }}>−</IconButton>}
-                <Typography sx={{ minWidth: 19, textAlign: 'center', fontSize: 14, fontWeight: 700 }}>{quantidade}</Typography>
-                {!quoteId && <IconButton size="small" aria-label={`Aumentar quantidade de ${produto.nome}`} onClick={() => changeQuantity(produto.id, 1)} sx={{ width: 22, height: 22, color: '#1d4ed8', fontSize: 14 }}>+</IconButton>}
+                {!quoteId && <IconButton size="small" aria-label={`Diminuir quantidade de ${produto.nome}`} onClick={() => changeQuantity(row, -1)} sx={{ width: 22, height: 22, color: '#1d4ed8', fontSize: 14 }}>−</IconButton>}
+                <CartQuantity label={`Quantidade de ${produto.nome}`} value={quantidade} max={produto.estoque} allowsFraction={Boolean(produto.unidade_medida_permite_fracao)} disabled={Boolean(quoteId)} onChange={(quantity) => setQuantity(produto.id, quantity)} />
+                {!quoteId && <IconButton size="small" aria-label={`Aumentar quantidade de ${produto.nome}`} onClick={() => changeQuantity(row, 1)} sx={{ width: 22, height: 22, color: '#1d4ed8', fontSize: 14 }}>+</IconButton>}
               </Stack>
               <Typography sx={{ display: { xs: 'none', md: 'block' }, textAlign: 'right', fontSize: 14 }}>{money(rowPrice(row))}</Typography>
               <Typography sx={{ textAlign: 'right', fontSize: 14, fontWeight: 700 }}>{money(rowPrice(row) * quantidade)}</Typography>
@@ -387,7 +390,6 @@ export function SalesDesk() {
         <SalesCheckout
           canSelectCustomer={can('clientes.ver')}
           canSelectQuote={can('orcamentos.ver')}
-          customers={customers}
           selectedCustomer={selectedCustomer}
           availableQuotes={availableQuotes}
           selectedQuote={selectedQuote ?? null}
@@ -395,6 +397,7 @@ export function SalesDesk() {
           subtotal={subtotal}
           appliedDiscount={appliedDiscount}
           canDiscount={canDiscount}
+          maxDiscountPercent={maxDiscountPercent}
           total={total}
           discountMode={discountMode}
           discountInput={discountInput}
@@ -411,7 +414,7 @@ export function SalesDesk() {
           onDiscountChange={setDiscountInput}
           onPaymentMethodChange={setPaymentMethod}
           onFinish={() => void registerSale()}
-          onCancel={() => { setCart([]); setCustomerId(''); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setError(''); }}
+          onCancel={() => { saleKeyRef.current = newUuid(); setCart([]); setSelectedCustomer(null); setQuoteId(''); setDiscountInput(''); setDiscountMode('percent'); setError(''); }}
         />
       </Box>
 
@@ -424,7 +427,7 @@ export function SalesDesk() {
             <Typography sx={{ textAlign: 'left', fontFamily: 'inherit', fontSize: 14, fontWeight: 800 }}>COMPROVANTE DE VENDA</Typography>
             <Typography sx={{ textAlign: 'left', fontFamily: 'inherit', fontSize: 12 }}>{user?.organization?.name || user?.organization_name || 'Loja'}</Typography>
             <Typography sx={{ textAlign: 'left', fontFamily: 'inherit', fontSize: 11, mb: 1 }}>{new Date(receipt.vendido_em).toLocaleString('pt-BR')} · Nº {receipt.id.slice(0, 8)}</Typography>
-            <Box sx={{ borderTop: '1px dashed #777', borderBottom: '1px dashed #777', py: 0.75 }}>{receipt.itens?.flatMap((item) => Array.from({ length: Math.max(1, Number(item.quantidade)) }, (_, index) => <Stack key={`${item.id}-${index}`} direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}><Typography sx={{ fontFamily: 'inherit', fontSize: 12, overflowWrap: 'anywhere' }}>{item.produto_nome}</Typography><Typography sx={{ fontFamily: 'inherit', fontSize: 12, whiteSpace: 'nowrap' }}>{money(item.preco_unitario)}</Typography></Stack>))}</Box>
+            <Box sx={{ borderTop: '1px dashed #777', borderBottom: '1px dashed #777', py: 0.75 }}>{receiptLines(receipt.itens).map((line) => <Stack key={line.key} direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}><Typography sx={{ fontFamily: 'inherit', fontSize: 12, overflowWrap: 'anywhere' }}>{line.label}</Typography><Typography sx={{ fontFamily: 'inherit', fontSize: 12, whiteSpace: 'nowrap' }}>{money(line.value)}</Typography></Stack>)}</Box>
             <Stack direction="row" sx={{ justifyContent: 'space-between', pt: 0.75 }}><Typography sx={{ fontFamily: 'inherit', fontSize: 12 }}>Desconto</Typography><Typography sx={{ fontFamily: 'inherit', fontSize: 12 }}>{money(receipt.desconto)}</Typography></Stack>
             <Stack direction="row" sx={{ justifyContent: 'space-between' }}><Typography sx={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 800 }}>TOTAL</Typography><Typography sx={{ fontFamily: 'inherit', fontSize: 13, fontWeight: 800 }}>{money(receipt.valor_total)}</Typography></Stack>
             <Typography sx={{ fontFamily: 'inherit', fontSize: 12, mt: 0.5 }}>Pagamento: {({ pix: 'Pix', dinheiro: 'Dinheiro', debito: 'Débito', credito: 'Crédito' } as Record<string, string>)[receipt.forma_pagamento ?? ''] ?? '—'}</Typography>

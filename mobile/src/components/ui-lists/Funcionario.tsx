@@ -66,6 +66,8 @@ const Funcionario = ({
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir ${nome}`}
       >
         <View
           style={[
@@ -174,7 +176,6 @@ const Funcionario = ({
         onRequestClose={fecharAvatar}
       >
         <StatusBar
-          backgroundColor="rgba(0,0,0,0.92)"
           barStyle="light-content"
         />
 

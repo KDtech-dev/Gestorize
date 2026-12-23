@@ -290,6 +290,8 @@ export default function GaleriaImagens({
             >
                 <Pressable
                     style={styles.fundoModal}
+                    accessibilityRole="button"
+                    accessibilityLabel="Fechar imagem"
                     onPress={() => setImagemExpandida(null)}
                 >
                     {imagemExpandida && (

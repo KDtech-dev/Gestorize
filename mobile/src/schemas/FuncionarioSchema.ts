@@ -74,6 +74,10 @@ export const funcionarioSchema = z
             .email("Informe um e-mail válido.")
             .max(255, "O e-mail deve ter no máximo 255 caracteres."),
 
+        current_password: z
+            .string()
+            .default(""),
+
         password: z
             .string()
             .default(""),

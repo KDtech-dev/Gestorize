@@ -1,3 +1,4 @@
+import { exibirQuantidade } from '@utils/quantidade';
 import { useState } from 'react';
 
 import {
@@ -83,6 +84,8 @@ const Produto = ({
       <TouchableOpacity
         activeOpacity={0.9}
         onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir ${nome}`}
       >
         <View
           style={[
@@ -182,7 +185,7 @@ const Produto = ({
                       { color: subText },
                     ]}
                   >
-                    Estoque: {estoque} {unidade ?? ''}
+                    Estoque: {exibirQuantidade(estoque)} {unidade ?? ''}
                   </Text>
                 </View>
               )}
@@ -221,7 +224,6 @@ const Produto = ({
         onRequestClose={fecharImagem}
       >
         <StatusBar
-          backgroundColor="rgba(0,0,0,0.92)"
           barStyle="light-content"
         />
 

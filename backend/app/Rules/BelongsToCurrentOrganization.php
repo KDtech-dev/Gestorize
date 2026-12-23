@@ -26,6 +26,10 @@ class BelongsToCurrentOrganization implements ValidationRule
             $query->where('organization_id', $organizationId);
         }
 
+        if ($this->table === 'produtos') {
+            $query->whereNull('deleted_at');
+        }
+
         $exists = $query->exists();
 
         if (! $exists) {

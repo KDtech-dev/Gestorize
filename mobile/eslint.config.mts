@@ -6,18 +6,11 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig } from "eslint/config";
 
 export default defineConfig([
-  // Ignorar pastas
   {
     ignores: ["node_modules", "android", "ios", "dist", "build"],
   },
-
-  // Base JS
   js.configs.recommended,
-
-  // TypeScript
   ...tseslint.configs.recommended,
-
-  // React
   react.configs.flat.recommended,
   
   reactHooks.configs.flat.recommended,
@@ -35,7 +28,7 @@ export default defineConfig([
 
     settings: {
       react: {
-        version: "detect", // resolve warning do React
+        version: "detect",
       },
     },
 
@@ -45,22 +38,15 @@ export default defineConfig([
     },
 
     rules: {
-      // React Native
       "react/react-in-jsx-scope": "off",
-
-      // Hooks (mantém isso!)
       "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
-
-      // ⚠️ Ajustes pra não ficar insuportável
+      "react-hooks/refs": "warn",
+      "react-hooks/set-state-in-effect": "warn",
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unused-vars": "warn",
       "no-unused-vars": "off",
-
-      // React Native usa require pra imagem
       "@typescript-eslint/no-require-imports": "off",
-
-      // Outros
       "no-console": "off",
     },
   },

@@ -19,7 +19,7 @@ class VendaItem extends Model
     protected function casts(): array
     {
         return [
-            'quantidade' => 'integer',
+            'quantidade' => 'float',
             'preco_unitario' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];
@@ -27,6 +27,6 @@ class VendaItem extends Model
 
     public function produto()
     {
-        return $this->belongsTo(Produto::class);
+        return $this->belongsTo(Produto::class)->withTrashed();
     }
 }

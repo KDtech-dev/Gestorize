@@ -8,6 +8,7 @@ use App\Http\Requests\AuthLogoutRequest;
 use App\Http\Requests\AuthRefreshRequest;
 use App\Http\Requests\UpdateMeuPerfilRequest;
 use App\Http\Resources\UserResource;
+use App\Services\CredencialService;
 use App\Services\IAuthService;
 use App\Services\ResponseService;
 use App\Services\UserService;
@@ -18,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function __construct(private IAuthService $service) {}
+    public function __construct(private IAuthService $service, private CredencialService $credenciais) {}
 
     public function login(AuthLoginRequest $request): JsonResponse
     {
@@ -82,6 +83,7 @@ class AuthController extends Controller
             'password' => Hash::make($dados['password']),
             'must_change_password' => false,
         ])->save();
+        $this->credenciais->revogarSessoes($user, true);
         $user->load(['roles.permissions', 'permissions', 'funcionario.endereco']);
 
         return ResponseService::success(new UserResource($user), 'Senha atualizada com sucesso.');

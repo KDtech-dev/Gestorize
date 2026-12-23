@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatoDeCnpj, limparCnpj } from "@utils/documentos";
 import { enderecoSchema } from "./EnderecoSchema";
 
 const onlyNumbers = (value: string) =>
@@ -12,9 +13,9 @@ export const fornecedorSchema = z.object({
 
     cnpj: z
         .string()
-        .transform(onlyNumbers)
+        .transform(limparCnpj)
         .pipe(
-            z.string().length(14, "CNPJ inválido")
+            z.string().regex(formatoDeCnpj, "CNPJ inválido")
         ),
 
     email: z

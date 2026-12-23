@@ -1,4 +1,5 @@
-import { apiFetch, unwrap } from '@/lib/api';
+import { newUuid } from '@/lib/uuid';
+import { apiFetch, unwrap, unwrapList } from '@/lib/api';
 
 export type LabelOperationType = 'pendentes' | 'todos' | 'selecionados' | 'reimpressao';
 export type LabelProduct = {
@@ -46,27 +47,14 @@ export const LABEL_PRINT_FORMATS = [
 export type LabelPrintFormat = typeof LABEL_PRINT_FORMATS[number]['id'];
 export const isLabelPrintFormat = (value: string): value is LabelPrintFormat => LABEL_PRINT_FORMATS.some((format) => format.id === value);
 
-export const unwrapList = <T,>(payload: unknown): T[] => {
-  let current: unknown = payload;
-  for (let index = 0; index < 5 && current && !Array.isArray(current); index += 1) {
-    current = (current as { data?: unknown }).data;
-  }
-  return Array.isArray(current) ? current as T[] : [];
-};
-
 export const getLabelProducts = () => apiFetch<unknown>('/etiquetas/produtos').then(unwrapList<LabelProduct>);
 export const getLabelHistory = () => apiFetch<unknown>('/etiquetas/historico').then(unwrapList<LabelOperation>);
 
-const idempotencyKey = () => globalThis.crypto?.randomUUID?.()
-  ?? 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
-    const random = Math.floor(Math.random() * 16);
-    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
-  });
 
 export async function createLabelOperation(tipo: LabelOperationType, itens: Array<{ produto_id: string; quantidade: number }> = []) {
   const payload = await apiFetch<unknown>('/etiquetas/operacoes', {
     method: 'POST',
-    body: JSON.stringify({ tipo, itens, idempotency_key: idempotencyKey() }),
+    body: JSON.stringify({ tipo, itens, idempotency_key: newUuid() }),
   });
   return unwrap<LabelOperation>(payload as never);
 }

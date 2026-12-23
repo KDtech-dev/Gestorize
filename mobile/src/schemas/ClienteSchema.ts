@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { formatoDeCnpj, limparCnpj } from "@utils/documentos";
 import { enderecoSchema } from "./EnderecoSchema";
 
 const onlyNumbers = (value: string) =>
@@ -41,9 +42,9 @@ const pfSchema = z.object({
 const pjSchema = z.object({
   cnpj: z
     .string()
-    .transform(onlyNumbers)
+    .transform(limparCnpj)
     .pipe(
-      z.string().length(14, "CNPJ inválido")
+      z.string().regex(formatoDeCnpj, "CNPJ inválido")
     ),
 
   razao_social: z
@@ -66,10 +67,7 @@ const pjSchema = z.object({
     .string()
     .transform(onlyNumbers)
     .pipe(
-      z.string().length(
-        11,
-        "CPF do responsável inválido"
-      )
+      z.string().length(11, "CPF do responsável inválido")
     ),
 
   cargo_responsavel: z

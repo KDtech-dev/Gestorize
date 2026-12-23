@@ -1,4 +1,5 @@
 import type { Sale } from '@/components/sales/types';
+import { receiptLines } from '@/lib/quantity';
 import { money, paymentLabels } from '@/components/sales/types';
 
 const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]!));
@@ -9,10 +10,9 @@ export function printSaleReceipt(sale: Sale, organizationName: string, logoUrl?:
   const logo = logoUrl && /^(https?:\/\/|data:image\/)/i.test(logoUrl)
     ? `<img class="logo" src="${escapeHtml(logoUrl)}" alt="Logo da organização">`
     : '';
-  const items = (sale.itens ?? []).flatMap((item) => Array.from(
-    { length: Math.max(1, Number(item.quantidade)) },
-    () => `<section class="item"><span>${escapeHtml(item.produto_nome)}</span><strong>${escapeHtml(money(item.preco_unitario))}</strong></section>`,
-  )).join('');
+  const items = receiptLines(sale.itens)
+    .map((line) => `<section class="item"><span>${escapeHtml(line.label)}</span><strong>${escapeHtml(money(line.value))}</strong></section>`)
+    .join('');
   const payment = sale.forma_pagamento ? paymentLabels[sale.forma_pagamento] : 'Não informado';
   const status = sale.status === 'estornada' ? '<p class="status">VENDA ESTORNADA</p>' : '';
 

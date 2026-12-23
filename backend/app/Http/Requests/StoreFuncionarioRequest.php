@@ -3,12 +3,17 @@
 namespace App\Http\Requests;
 
 use App\Enums\PermissionEnum;
+use App\Http\Requests\Concerns\ValidaEndereco;
+use App\Rules\Documento;
+use App\Rules\DocumentoUnico;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\BelongsToCurrentOrganization;
 
 class StoreFuncionarioRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return ! $this->exists('permissions') || $this->user()?->can('acessos.gerenciar') === true;
@@ -16,6 +21,7 @@ class StoreFuncionarioRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $this->normalizarEndereco();
         if ($this->has('cpf')) {
             $this->merge([
                 'cpf' => preg_replace('/\D/', '', $this->cpf),
@@ -26,12 +32,13 @@ class StoreFuncionarioRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->regrasEndereco(),
             'name' => ['required', 'string', 'max:255',],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email'),],
             'password' => ['required', 'string', 'min:8', 'confirmed',],
             'telefone' => ['nullable', 'string', 'max:20',],
             'data_nascimento' => ['required', 'date', 'before:today',],
-            'cpf' => ['required', 'string', 'size:11', Rule::unique('funcionarios', 'cpf')->where('organization_id', $this->user()?->organization_id),],
+            'cpf' => ['required', 'string', 'size:11', Documento::cpf(), new DocumentoUnico('funcionarios', 'cpf'),],
             'endereco_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('enderecos')],
             'role' => ['required', 'string', Rule::in(['gestor', 'funcionario',]),],
             'permissions' => ['sometimes', 'array',],
@@ -58,7 +65,6 @@ class StoreFuncionarioRequest extends FormRequest
 
             'cpf.required' => 'O CPF é obrigatório.',
             'cpf.size' => 'O CPF deve conter 11 dígitos.',
-            'cpf.unique' => 'Este CPF já está cadastrado.',
 
             'endereco_id.uuid' => 'O identificador do endereço é inválido.',
             'endereco_id.exists' => 'O endereço informado não foi encontrado.',

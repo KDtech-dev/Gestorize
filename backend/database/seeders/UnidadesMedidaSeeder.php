@@ -57,5 +57,7 @@ class UnidadesMedidaSeeder extends Seeder
         ] as $sigla => $nome) {
             UnidadeMedida::firstOrCreate(['sigla' => $sigla], ['nome' => $nome]);
         }
+
+        UnidadeMedida::whereIn('sigla', ['KG', 'G', 'L', 'ML', 'M'])->update(['permite_fracao' => true]);
     }
 }
