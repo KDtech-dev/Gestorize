@@ -5,6 +5,8 @@ import type { FormEvent } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import { apiFetch } from '@/lib/api';
 import { formatQuantity, parseQuantity, roundQuantity } from '@/lib/quantity';
+import { saveThenRefresh } from '@/lib/saveThenRefresh';
+import { useToast } from '@/context/ToastContext';
 
 type Movement = { id: string; tipo: string; quantidade: number; saldo_novo: number; motivo?: string | null; usuario?: string | null; created_at: string };
 type Page = { data: Movement[]; meta?: { last_page?: number } | null };
@@ -13,6 +15,7 @@ type Props = { productId: string; stock: number; unit: string; allowsFraction: b
 const labels: Record<string, string> = { cadastro: 'Cadastro', venda: 'Venda', estorno: 'Estorno', entrada: 'Entrada', saida: 'Saída', contagem: 'Contagem' };
 
 export function StockAdjustmentDialog({ productId, stock, unit, allowsFraction, open, onClose, onAdjusted }: Props) {
+  const { showToast } = useToast();
   const [type, setType] = useState('entrada');
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
@@ -49,13 +52,19 @@ export function StockAdjustmentDialog({ productId, stock, unit, allowsFraction, 
     if (!canSave) return;
     setSaving(true); setError('');
     try {
-      const payload = await apiFetch<{ data: { estoque: number } }>(`/produtos/${productId}/estoque/ajustes`, {
-        method: 'POST',
-        body: JSON.stringify({ tipo: type, quantidade: amount, motivo: reason.trim(), ...(type === 'contagem' ? { estoque_esperado: stock } : {}) }),
+      await saveThenRefresh({
+        save: () => apiFetch<{ data: { estoque: number } }>(`/produtos/${productId}/estoque/ajustes`, {
+          method: 'POST',
+          body: JSON.stringify({ tipo: type, quantidade: amount, motivo: reason.trim(), ...(type === 'contagem' ? { estoque_esperado: stock } : {}) }),
+        }),
+        onSaved: (payload) => {
+          onAdjusted(Number(payload.data.estoque));
+          setQuantity(''); setReason('');
+          showToast('Estoque ajustado.', 'success');
+        },
+        refresh: () => loadHistory(1),
+        onRefreshFailed: () => showToast('Estoque ajustado, mas não foi possível atualizar o histórico.', 'info'),
       });
-      onAdjusted(Number(payload.data.estoque));
-      setQuantity(''); setReason('');
-      await loadHistory(1);
     } catch (reasonError) {
       showError(reasonError);
       const current = await apiFetch<{ data: { estoque: number } }>(`/produtos/${productId}`).catch(() => null);
