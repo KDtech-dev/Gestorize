@@ -36,6 +36,7 @@ class RolesSeeder extends Seeder
                 P::ORCAMENTOS_VER,
                 P::ORCAMENTOS_CRIAR,
                 P::ORCAMENTOS_EDITAR,
+                P::ORCAMENTOS_APROVAR,
                 P::VENDAS_VER,
                 P::VENDAS_CRIAR,
                 P::VENDAS_ESTORNAR,
