@@ -132,13 +132,8 @@ function ReportChart({ report, loading, period, kind, chartType, onChartType }: 
     return `${x},${y}`;
   }).join(' ');
   const areaPath = values.length ? `M ${linePoints.split(' ').join(' L ')} L 968,276 L 32,276 Z` : '';
-  let angle = 0;
-  const donutStops = values.map((value, index) => {
-    const next = angle + (total ? Number(value || 0) / total * 360 : 0);
-    const stop = `${colors[index % colors.length]} ${angle}deg ${next}deg`;
-    angle = next;
-    return stop;
-  }).join(', ');
+  const angleUntil = (end: number) => total ? values.slice(0, end).reduce<number>((sum, value) => sum + Number(value || 0), 0) / total * 360 : 0;
+  const donutStops = values.map((_, index) => `${colors[index % colors.length]} ${angleUntil(index)}deg ${angleUntil(index + 1)}deg`).join(', ');
   const title = kind === 'vendas' ? 'Vendas no período' : kind === 'produtos' ? 'Produtos por categoria' : kind === 'clientes' ? 'Novos clientes no período' : kind === 'orcamentos' ? 'Orçamentos no período' : 'Movimentação no período';
   return <section className="data-panel chart-panel report-chart-panel">
     <div className="panel-heading"><div><span className="eyebrow">SÉRIE HISTÓRICA</span><div className="report-chart-heading-row"><h2>{title}</h2><div className="report-chart-info" role="note"><Icon icon="mdi:information-outline" width={17} height={17} /><span>{report?.nota ?? 'Valores agrupados conforme o período selecionado.'}</span></div></div></div><div className="report-chart-tools"><span className="panel-tag">{periodName.toUpperCase()}</span><ToggleButtonGroup exclusive value={chartType} onChange={(_, value: ChartType | null) => { if (value) onChartType(value); }} aria-label="Modelo do gráfico" className="report-chart-switcher">

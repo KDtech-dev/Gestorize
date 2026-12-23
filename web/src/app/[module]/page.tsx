@@ -25,20 +25,20 @@ const moduleConfig: Record<string, { title: string; endpoint: string; permission
 
 export default function ModulePage() {
   const params = useParams<{ module: string }>();
-  const module = params.module;
-  const config = moduleConfig[module];
+  const moduleName = params.module;
+  const config = moduleConfig[moduleName];
   const { can, loading, user } = useAuth();
   const isGlobalAdmin = user?.role === 'admin' && !user.organization_id;
 
   if (loading) return <div className="boot-screen"><span className="spinner" />Carregando…</div>;
   if (isGlobalAdmin || !config || !can(config.permission)) return <AppShell><section className="empty-state"><span className="empty-icon">⌁</span><h1>Acesso indisponível</h1><p>Seu perfil não possui acesso a esta área.</p></section></AppShell>;
-  if (module === 'vendas') return <AppShell><SalesOverview /></AppShell>;
-  if (module === 'clientes') return <AppShell><ClientsPage /></AppShell>;
-  if (module === 'produtos') return <AppShell><ProductsPage /></AppShell>;
-  if (module === 'fornecedores') return <AppShell><SuppliersPage /></AppShell>;
-  if (module === 'orcamentos') return <AppShell><QuotesPage /></AppShell>;
-  if (module === 'funcionarios') return <AppShell><EmployeesPage /></AppShell>;
+  if (moduleName === 'vendas') return <AppShell><SalesOverview /></AppShell>;
+  if (moduleName === 'clientes') return <AppShell><ClientsPage /></AppShell>;
+  if (moduleName === 'produtos') return <AppShell><ProductsPage /></AppShell>;
+  if (moduleName === 'fornecedores') return <AppShell><SuppliersPage /></AppShell>;
+  if (moduleName === 'orcamentos') return <AppShell><QuotesPage /></AppShell>;
+  if (moduleName === 'funcionarios') return <AppShell><EmployeesPage /></AppShell>;
   return <AppShell>
-    {module === 'relatorios' ? <ReportsPage /> : <DataModule title={config.title} endpoint={config.endpoint} module={module} />}
+    {moduleName === 'relatorios' ? <ReportsPage /> : <DataModule title={config.title} endpoint={config.endpoint} module={moduleName} />}
   </AppShell>;
 }
