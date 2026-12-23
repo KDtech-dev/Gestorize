@@ -10,9 +10,10 @@ import authConfig from '@configs/auth';
 
 type props = {
   onLoginSuccess: () => void;
+  onForgotPassword: () => void;
 };
 
-export default function LoginCard({ onLoginSuccess }: props) {
+export default function LoginCard({ onLoginSuccess, onForgotPassword }: props) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [remember, setRemember] = useState(false);
@@ -80,7 +81,7 @@ export default function LoginCard({ onLoginSuccess }: props) {
         />
         <Text style={[styles.rememberText, { color: colors.text }]}>Lembre de mim</Text>
       </Pressable>
-      <TouchableOpacity>
+      <TouchableOpacity accessibilityRole="link" onPress={onForgotPassword}>
         <Text style={styles.forgot}>Esqueceu a senha?</Text>
       </TouchableOpacity>
       <View

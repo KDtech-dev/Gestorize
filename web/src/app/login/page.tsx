@@ -56,7 +56,7 @@ export default function LoginPage() {
       <div className="field login-field"><label htmlFor="login-password">Senha</label><LoginInput id="login-password" type="password" autoComplete="current-password" value={password} onChange={setPassword} placeholder="Digite sua senha" /></div>
       <div className="login-options">
         <label className="remember-option"><input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} /><span>Lembre de mim</span></label>
-        <Link href="/ajuda">Esqueceu a senha?</Link>
+        <Link href="/recuperar-senha">Esqueceu a senha?</Link>
       </div>
       {error && <div className="form-error" role="alert">{error}</div>}
       <button className="primary-button login-submit" disabled={submitting}>{submitting ? 'Entrando…' : 'Entrar'}<span aria-hidden>→</span></button>

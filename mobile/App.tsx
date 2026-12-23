@@ -37,6 +37,7 @@ import Organizacoes from '@views/Organizacoes';
 import FormularioOrganizacao from '@views/Organizacoes/FormularioOrganizacao';
 import AdministracaoGlobal from '@views/AdministracaoGlobal';
 import TrocarSenhaPrimeiroAcesso from '@views/TrocarSenhaPrimeiroAcesso';
+import RecuperarSenha from '@views/RecuperarSenha';
 import CentralEtiquetas from '@views/Produtos/CentralEtiquetas';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -59,6 +60,7 @@ const AppNavigator = () => {
         {!token ? (
           <>
             <Stack.Screen name="Login" component={Login} />
+            <Stack.Screen name="RecuperarSenha" component={RecuperarSenha} />
           </>
         ) : (
           <>
