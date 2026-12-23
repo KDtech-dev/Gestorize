@@ -14,6 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class VendaService
 {
+    private const VALOR_MAXIMO = 9999999999.99;
+
+    public function __construct(private EstoqueService $estoque) {}
+
     public function listar()
     {
         return Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])->latest('vendido_em')->get();
@@ -45,8 +49,8 @@ class VendaService
                 $itensOrcamento = $orcamento->itens
                     ->groupBy('produto_id')
                     ->map(function ($itens) {
-                        $quantidade = (int) $itens->sum('quantidade');
-                        $subtotal = (float) $itens->sum(fn ($item) => (float) $item->preco_unitario * (int) $item->quantidade);
+                        $quantidade = round((float) $itens->sum('quantidade'), 3);
+                        $subtotal = (float) $itens->sum(fn ($item) => (float) $item->preco_unitario * $item->quantidade);
 
                         return [
                             'quantidade' => $quantidade,
@@ -54,10 +58,10 @@ class VendaService
                         ];
                     });
                 $itensSolicitados = collect($dados['itens'])
-                    ->mapWithKeys(fn ($item) => [(string) $item['produto_id'] => (int) $item['quantidade']])
+                    ->mapWithKeys(fn ($item) => [(string) $item['produto_id'] => round((float) $item['quantidade'], 3)])
                     ->sortKeys();
                 $itensEsperados = $itensOrcamento
-                    ->mapWithKeys(fn ($item, $produtoId) => [(string) $produtoId => (int) $item['quantidade']])
+                    ->mapWithKeys(fn ($item, $produtoId) => [(string) $produtoId => $item['quantidade']])
                     ->sortKeys();
 
                 if ($itensSolicitados->all() !== $itensEsperados->all()) {
@@ -88,7 +92,7 @@ class VendaService
 
             foreach ($itensOrdenados as $item) {
                 $produto = Produto::query()->lockForUpdate()->findOrFail($item['produto_id']);
-                $quantidade = (int) $item['quantidade'];
+                $quantidade = round((float) $item['quantidade'], 3);
 
                 if ($produto->estoque < $quantidade) {
                     throw ValidationException::withMessages([
@@ -100,6 +104,9 @@ class VendaService
                     ? (float) $itensOrcamento->get($produto->id)['preco_unitario']
                     : (float) $produto->preco_venda;
                 $subtotal = round($preco * $quantidade, 2);
+                if ($subtotal > self::VALOR_MAXIMO) {
+                    throw ValidationException::withMessages(['itens' => ["O valor de {$produto->nome} ultrapassa o limite permitido."]]);
+                }
                 $venda->itens()->create([
                     'produto_id' => $produto->id,
                     'produto_nome' => $produto->nome,
@@ -109,8 +116,12 @@ class VendaService
                     'subtotal' => $subtotal,
                 ]);
 
-                $produto->decrement('estoque', $quantidade);
+                $this->estoque->movimentar($produto, 'venda', -$quantidade, venda: $venda);
                 $total += $subtotal;
+            }
+
+            if ($total > self::VALOR_MAXIMO) {
+                throw ValidationException::withMessages(['itens' => ['O total da venda ultrapassa o limite permitido.']]);
             }
 
             $desconto = round((float) ($dados['desconto'] ?? 0), 2);
@@ -167,7 +178,7 @@ class VendaService
             }
 
             foreach ($itens as $item) {
-                $produtos->get($item->produto_id)->increment('estoque', $item->quantidade);
+                $this->estoque->movimentar($produtos->get($item->produto_id), 'estorno', $item->quantidade, venda: $venda);
             }
 
             if ($venda->orcamento_id) {

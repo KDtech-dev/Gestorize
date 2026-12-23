@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 class ProdutoService
 {
+    public function __construct(private EstoqueService $estoque) {}
+
     public function listar(): Collection
     {
         return Produto::with([
@@ -40,6 +42,7 @@ class ProdutoService
             $codigosBarras = $dados['codigos_barras'] ?? null;
             unset($dados['codigos_barras']);
             $produto = Produto::create($dados);
+            $this->estoque->registrarCadastro($produto);
             if ($codigosBarras !== null) $this->sincronizarCodigosBarras($produto, $codigosBarras);
 
             return $produto->load([
@@ -58,7 +61,7 @@ class ProdutoService
     ): Produto {
         return DB::transaction(function () use ($produto, $dados) {
             $codigosBarras = $dados['codigos_barras'] ?? null;
-            unset($dados['codigos_barras']);
+            unset($dados['codigos_barras'], $dados['estoque']);
             $produto->update($dados);
             if ($codigosBarras !== null) $this->sincronizarCodigosBarras($produto, $codigosBarras);
 

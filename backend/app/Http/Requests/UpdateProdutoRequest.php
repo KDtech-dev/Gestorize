@@ -3,11 +3,13 @@
 namespace App\Http\Requests;
 
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\QuantidadeDaUnidade;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 use App\Models\Categoria;
 use App\Models\Produto;
+use App\Models\UnidadeMedida;
 use App\Rules\UniqueProductBarcode;
 
 class UpdateProdutoRequest extends FormRequest
@@ -29,15 +31,15 @@ class UpdateProdutoRequest extends FormRequest
         return [
             'nome' => ['sometimes', 'required', 'string', 'max:255',],
             'descricao' => ['sometimes', 'nullable', 'string',],
-            'preco_custo' => ['sometimes', 'required', 'numeric', 'min:0',],
-            'porcentagem_lucro' => ['sometimes', 'required', 'numeric', 'min:0',],
-            'preco_venda' => ['sometimes', 'required', 'numeric', 'min:0',],
+            'preco_custo' => ['sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99',],
+            'porcentagem_lucro' => ['sometimes', 'required', 'numeric', 'min:0', 'max:999999.99',],
+            'preco_venda' => ['sometimes', 'required', 'numeric', 'min:0', 'max:99999999.99',],
             'data_entrada' => ['sometimes', 'required', 'date',],
             'categoria_id' => ['sometimes', 'nullable', 'uuid', new BelongsToCurrentOrganization('categorias')],
             'fornecedor_id' => ['sometimes', 'nullable', 'uuid', new BelongsToCurrentOrganization('fornecedores')],
             'unidade_medida_id' => ['sometimes', 'required', 'uuid', new BelongsToCurrentOrganization('unidades_medida')],
-            'estoque' => ['sometimes', 'required', 'numeric', 'min:0',],
-            'validade' => ['sometimes', 'nullable', 'date', 'after_or_equal:data_entrada', 'after_or_equal:today'],
+            'estoque' => ['sometimes', 'required', 'numeric'],
+            'validade' => ['sometimes', 'nullable', 'date'],
             'codigos_barras' => ['sometimes', 'array', 'max:20'],
             'codigos_barras.*' => ['required', 'string', 'max:64', 'distinct', new UniqueProductBarcode((string) ($this->route('produto')?->id ?? $this->route('produto')))],
         ];
@@ -49,7 +51,18 @@ class UpdateProdutoRequest extends FormRequest
             $produto = $this->route('produto');
             $produto = $produto instanceof Produto ? $produto : Produto::find($produto);
             $categoriaId = $this->input('categoria_id', $produto?->categoria_id);
-            $validade = $this->input('validade', $produto?->validade);
+            $validade = substr((string) $this->input('validade', $produto?->validade), 0, 10);
+            $validadeAtual = substr((string) $produto?->validade, 0, 10);
+            if ($validade && $validade !== $validadeAtual && $validade < now()->toDateString()) {
+                $validator->errors()->add('validade', 'A nova validade não pode estar vencida.');
+            }
+            if ($this->filled('estoque') && $produto && round((float) $this->input('estoque'), 3) !== $produto->estoque) {
+                $validator->errors()->add('estoque', "O estoque atual é {$produto->estoque} e só muda por venda, estorno ou ajuste de estoque.");
+            }
+            $unidade = $this->filled('unidade_medida_id') ? UnidadeMedida::find($this->input('unidade_medida_id')) : null;
+            if ($unidade && $produto && ! QuantidadeDaUnidade::aceita($unidade, $produto->estoque)) {
+                $validator->errors()->add('unidade_medida_id', 'O estoque atual é fracionado e não cabe nesta unidade. Ajuste o estoque antes.');
+            }
             $nome = $categoriaId ? Categoria::whereKey($categoriaId)->value('nome') : null;
             if (in_array(mb_strtolower((string) $nome), ['insumos', 'produtos médicos/hospitalares'], true)
                 && !$validade) {
@@ -73,6 +86,11 @@ class UpdateProdutoRequest extends FormRequest
 
             'preco_custo.required' => 'O preço de custo é obrigatório.',
             'preco_custo.numeric' => 'O preço de custo deve ser numérico.',
+            'preco_custo.max' => 'O preço de custo ultrapassa o limite permitido.',
+            'preco_venda.max' => 'O preço de venda ultrapassa o limite permitido.',
+            'porcentagem_lucro.max' => 'A porcentagem de lucro ultrapassa o limite permitido.',
+            'estoque.max' => 'O estoque ultrapassa o limite permitido.',
+            'estoque.decimal' => 'O estoque aceita até 3 casas decimais.',
             'preco_custo.min' => 'O preço de custo não pode ser negativo.',
 
             'porcentagem_lucro.required' => 'A porcentagem de lucro é obrigatória.',

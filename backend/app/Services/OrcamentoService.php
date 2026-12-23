@@ -6,9 +6,11 @@ use App\Models\Orcamento;
 use App\Models\Produto;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrcamentoService
 {
+    private const VALOR_MAXIMO = 9999999999.99;
     private const RELACOES = [
         'cliente',
         'aprovador',
@@ -66,7 +68,7 @@ class OrcamentoService
                 $normalizarItens = static function (array $itens): array {
                     $normalizados = collect($itens)
                         ->mapWithKeys(fn ($item) => [
-                            (string) $item['produto_id'] => (int) $item['quantidade'],
+                            (string) $item['produto_id'] => round((float) $item['quantidade'], 3),
                         ])
                         ->all();
                     ksort($normalizados);
@@ -145,16 +147,24 @@ class OrcamentoService
 
     private function salvarItens(Orcamento $orcamento, array $itens, array $precosExistentes = []): void
     {
+        $total = 0;
+
         foreach ($itens as $item) {
             $produto = Produto::findOrFail($item['produto_id']);
             $precoUnitario = (float) ($precosExistentes[$produto->id] ?? $produto->preco_venda ?? 0);
-            $quantidade = (int) $item['quantidade'];
+            $quantidade = round((float) $item['quantidade'], 3);
+            $subtotal = round($quantidade * $precoUnitario, 2);
+            $total += $subtotal;
+
+            if ($total > self::VALOR_MAXIMO) {
+                throw ValidationException::withMessages(['itens' => ['O total do orçamento ultrapassa o limite permitido.']]);
+            }
 
             $orcamento->itens()->create([
                 'produto_id' => $produto->id,
                 'quantidade' => $quantidade,
                 'preco_unitario' => $precoUnitario,
-                'subtotal' => round($quantidade * $precoUnitario, 2),
+                'subtotal' => $subtotal,
             ]);
         }
     }

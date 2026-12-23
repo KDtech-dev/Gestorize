@@ -31,6 +31,7 @@ class ProdutoResource extends JsonResource
             'unidade_medida_id' => $this->unidade_medida_id,
             'unidade_medida_titulo' => $this->unidadeMedida?->nome,
             'unidade_medida_sigla' => $this->unidadeMedida?->sigla,
+            'unidade_medida_permite_fracao' => (bool) $this->unidadeMedida?->permite_fracao,
             'imagem_principal' => $this->imagemPrincipal
                 ? new ProdutoImagemResource($this->imagemPrincipal)
                 : null,

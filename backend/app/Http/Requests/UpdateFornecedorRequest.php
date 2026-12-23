@@ -2,15 +2,23 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidaEndereco;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\BelongsToCurrentOrganization;
 
 class UpdateFornecedorRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizarEndereco();
     }
 
     public function rules(): array
@@ -19,6 +27,7 @@ class UpdateFornecedorRequest extends FormRequest
         $fornecedorId = $this->route('id');
 
         return [
+            ...$this->regrasEndereco(),
             'nome' => ['sometimes', 'required', 'string', 'max:255',],
             'cnpj' => ['sometimes', 'required', 'string', 'max:18', Rule::unique('fornecedores', 'cnpj')->where('organization_id', $this->user()?->organization_id)->ignore($fornecedorId),],
             'email' => ['sometimes', 'nullable', 'email', 'max:255', Rule::unique('fornecedores', 'email')->where('organization_id', $this->user()?->organization_id)->ignore($fornecedorId),],

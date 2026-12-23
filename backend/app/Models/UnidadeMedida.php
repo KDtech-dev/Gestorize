@@ -13,5 +13,11 @@ class UnidadeMedida extends Model
     protected $fillable = [
         'nome',
         'sigla',
+        'permite_fracao',
     ];
+
+    protected function casts(): array
+    {
+        return ['permite_fracao' => 'boolean'];
+    }
 }

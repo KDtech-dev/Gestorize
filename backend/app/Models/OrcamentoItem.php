@@ -23,7 +23,7 @@ class OrcamentoItem extends Model
     protected function casts(): array
     {
         return [
-            'quantidade' => 'integer',
+            'quantidade' => 'float',
             'preco_unitario' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];

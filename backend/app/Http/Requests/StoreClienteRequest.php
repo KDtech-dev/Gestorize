@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidaEndereco;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Override;
 
 class StoreClienteRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return $this->user()?->can('clientes.criar') ?? false;
@@ -78,6 +81,7 @@ class StoreClienteRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->regrasEndereco(),
 
             'nome' => ['required', 'string', 'max:255',],
             'tipo' => ['required', 'string', Rule::in(['pf', 'pj']),],
@@ -86,14 +90,6 @@ class StoreClienteRequest extends FormRequest
 
             'avatar' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048',],
 
-            'endereco' => ['nullable', 'array'],
-            'endereco.cep' => ['sometimes', 'nullable', 'string', 'size:8',],
-            'endereco.logradouro' => ['sometimes', 'nullable', 'string', 'max:255',],
-            'endereco.numero' => ['sometimes', 'nullable', 'string', 'max:20',],
-            'endereco.complemento' => ['sometimes', 'nullable', 'string', 'max:100',],
-            'endereco.bairro' => ['sometimes', 'nullable', 'string', 'max:100',],
-            'endereco.cidade' => ['sometimes', 'nullable', 'string', 'max:100',],
-            'endereco.estado' => ['sometimes', 'nullable', 'string', 'size:2',],
 
             'pf' => ['required_if:tipo,pf', 'array',],
             'pf.genero' => ['nullable', 'string', Rule::in(['masculino', 'feminino', 'outro',]),],

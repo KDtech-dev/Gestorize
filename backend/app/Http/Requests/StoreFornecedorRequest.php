@@ -2,20 +2,29 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidaEndereco;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\BelongsToCurrentOrganization;
 
 class StoreFornecedorRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->normalizarEndereco();
+    }
+
     public function rules(): array
     {
         return [
+            ...$this->regrasEndereco(),
             'nome' => ['required', 'string', 'max:255',],
             'cnpj' => ['required', 'string', 'max:18', Rule::unique('fornecedores', 'cnpj')->where('organization_id', $this->user()?->organization_id),],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('fornecedores', 'email')->where('organization_id', $this->user()?->organization_id),],

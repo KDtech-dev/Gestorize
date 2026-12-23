@@ -3,12 +3,15 @@
 namespace App\Http\Requests;
 
 use App\Enums\PermissionEnum;
+use App\Http\Requests\Concerns\ValidaEndereco;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use App\Rules\BelongsToCurrentOrganization;
 
 class StoreFuncionarioRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return ! $this->exists('permissions') || $this->user()?->can('acessos.gerenciar') === true;
@@ -16,6 +19,7 @@ class StoreFuncionarioRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $this->normalizarEndereco();
         if ($this->has('cpf')) {
             $this->merge([
                 'cpf' => preg_replace('/\D/', '', $this->cpf),
@@ -26,6 +30,7 @@ class StoreFuncionarioRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...$this->regrasEndereco(),
             'name' => ['required', 'string', 'max:255',],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email'),],
             'password' => ['required', 'string', 'min:8', 'confirmed',],

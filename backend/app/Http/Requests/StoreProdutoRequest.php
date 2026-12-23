@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\QuantidadeDaUnidade;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -29,14 +30,14 @@ class StoreProdutoRequest extends FormRequest
         return [
             'nome' => ['required', 'string', 'max:255',],
             'descricao' => ['nullable', 'string',],
-            'preco_custo' => ['required', 'numeric', 'min:0',],
-            'porcentagem_lucro' => ['required', 'numeric', 'min:0',],
-            'preco_venda' => ['required', 'numeric', 'min:0',],
+            'preco_custo' => ['required', 'numeric', 'min:0', 'max:99999999.99',],
+            'porcentagem_lucro' => ['required', 'numeric', 'min:0', 'max:999999.99',],
+            'preco_venda' => ['required', 'numeric', 'min:0', 'max:99999999.99',],
             'data_entrada' => ['required',  'date',],
             'categoria_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('categorias')],
             'fornecedor_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('fornecedores')],
             'unidade_medida_id' => ['required', 'uuid', new BelongsToCurrentOrganization('unidades_medida')],
-            'estoque' => ['required', 'numeric', 'min:0',],
+            'estoque' => ['required', 'numeric', 'min:0', 'max:'.QuantidadeDaUnidade::MAXIMO, 'decimal:0,3', new QuantidadeDaUnidade($this->string('unidade_medida_id')->value())],
             'validade' => ['nullable', 'date', 'after_or_equal:data_entrada', 'after_or_equal:today'],
             'codigos_barras' => ['sometimes', 'array', 'max:20'],
             'codigos_barras.*' => ['required', 'string', 'max:64', 'distinct', new UniqueProductBarcode()],
@@ -83,6 +84,11 @@ class StoreProdutoRequest extends FormRequest
 
             'preco_custo.required' => 'O preço de custo é obrigatório.',
             'preco_custo.numeric' => 'O preço de custo deve ser numérico.',
+            'preco_custo.max' => 'O preço de custo ultrapassa o limite permitido.',
+            'preco_venda.max' => 'O preço de venda ultrapassa o limite permitido.',
+            'porcentagem_lucro.max' => 'A porcentagem de lucro ultrapassa o limite permitido.',
+            'estoque.max' => 'O estoque ultrapassa o limite permitido.',
+            'estoque.decimal' => 'O estoque aceita até 3 casas decimais.',
             'preco_custo.min' => 'O preço de custo não pode ser negativo.',
 
             'porcentagem_lucro.required' => 'A porcentagem de lucro é obrigatória.',

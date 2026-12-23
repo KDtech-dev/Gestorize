@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateUserRequest;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\ResponseService;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
 
@@ -21,10 +22,7 @@ class UserController extends Controller
     {
         $users = $this->userService->listar();
 
-        return response()->json([
-            'success' => true,
-            'data'    => UserResource::collection($users),
-        ]);
+        return ResponseService::success(UserResource::collection($users));
     }
 
     public function show(User $user): JsonResponse

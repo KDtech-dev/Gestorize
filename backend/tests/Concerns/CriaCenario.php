@@ -163,7 +163,7 @@ trait CriaCenario
 
     protected function unidade(string $sigla = 'UN', string $nome = 'Unidade'): UnidadeMedida
     {
-        return UnidadeMedida::firstOrCreate(['sigla' => $sigla], ['nome' => $nome]);
+        return UnidadeMedida::firstOrCreate(['sigla' => $sigla], ['nome' => $nome, 'permite_fracao' => in_array($sigla, ['KG', 'L'], true)]);
     }
 
     protected function produto(array $extra = []): Produto

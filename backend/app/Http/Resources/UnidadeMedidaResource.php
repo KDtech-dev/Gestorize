@@ -13,6 +13,7 @@ class UnidadeMedidaResource extends JsonResource
             'id' => $this->id,
             'nome' => $this->nome,
             'sigla' => $this->sigla,
+            'permite_fracao' => (bool) $this->permite_fracao,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

@@ -3,12 +3,15 @@
 namespace App\Http\Requests;
 
 use App\Models\Cliente;
+use App\Http\Requests\Concerns\ValidaEndereco;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Override;
 
 class UpdateClienteRequest extends FormRequest
 {
+    use ValidaEndereco;
+
     public function authorize(): bool
     {
         return $this->user()?->can('clientes.editar') ?? false;
@@ -95,6 +98,7 @@ class UpdateClienteRequest extends FormRequest
 
 
         return [
+            ...$this->regrasEndereco(),
 
 
             'nome' => ['sometimes', 'string', 'max:255',],
@@ -109,14 +113,6 @@ class UpdateClienteRequest extends FormRequest
             'telefone' => ['sometimes', 'nullable', 'string', 'max:20',],
             'imagem' => ['sometimes', 'nullable', 'string', 'max:500',],
 
-            'endereco' => ['sometimes', 'nullable', 'array',],
-            'endereco.cep' => ['sometimes', 'string', 'size:8',],
-            'endereco.logradouro' => ['sometimes', 'string', 'max:255',],
-            'endereco.numero' => ['sometimes', 'string', 'max:20',],
-            'endereco.complemento' => ['sometimes', 'nullable', 'string', 'max:100',],
-            'endereco.bairro' => ['sometimes', 'string', 'max:100',],
-            'endereco.cidade' => ['sometimes', 'string', 'max:100',],
-            'endereco.estado' => ['sometimes', 'string', 'size:2',],
 
             'pf' => ['sometimes', 'array',],
             'pf.genero' => ['nullable', 'string', Rule::in(['masculino', 'feminino', 'outro',]),],
