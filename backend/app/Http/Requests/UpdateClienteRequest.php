@@ -21,7 +21,7 @@ class UpdateClienteRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $data = $this->all();
+        $data = $this->input();
 
         if (isset($data['cpf'])) {
             $data['cpf'] = preg_replace('/\D/', '', $data['cpf']);

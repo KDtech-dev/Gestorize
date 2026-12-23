@@ -25,7 +25,7 @@ class UpdateFuncionarioRequest extends FormRequest
     {
         $this->normalizarEndereco();
         if (blank($this->input('cpf'))) {
-            $this->replace(Arr::except($this->all(), 'cpf'));
+            $this->replace(Arr::except($this->input(), 'cpf'));
         }
         if ($this->has('cpf')) {
             $this->merge([

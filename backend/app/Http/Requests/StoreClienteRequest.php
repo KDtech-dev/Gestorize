@@ -20,7 +20,7 @@ class StoreClienteRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $data = $this->all();
+        $data = $this->input();
 
         if (isset($data['telefone'])) {
             $data['telefone'] = preg_replace('/\D/', '', $data['telefone']);
