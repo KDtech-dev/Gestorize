@@ -83,6 +83,8 @@ Construa a web em uma pasta separada (`npm ci && npm run build`) e só depois tr
 | `MAIL_*`, `SUPORTE_EMAIL` | Servidor de e-mail real e o endereço que recebe os pedidos de ajuda |
 | `BACKEND_API_URL`, `COOKIE_SECURE` (web) | Endereço interno da API e `true` |
 
+`CLIENT_IP_HEADER` (web) indica o cabeçalho em que o servidor na frente do Next informa o IP do visitante. Atrás do Cloudflare, use `cf-connecting-ip`; atrás de um nginx que acrescenta o IP real no fim do cabeçalho, use `x-forwarded-for`. Sem a variável, todos os acessos da web dividem o mesmo limite de tentativas de login. Só configure se o Next não aceitar conexões diretas de fora.
+
 O agendador remove diariamente os tokens vencidos e depende desta linha no cron do usuário da aplicação:
 
 ```cron

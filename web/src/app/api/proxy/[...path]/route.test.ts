@@ -11,7 +11,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 describe('proxy da API', () => {
   beforeEach(() => vi.stubGlobal('fetch', upstream));
-  afterEach(() => { vi.unstubAllGlobals(); upstream.mockReset(); });
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); upstream.mockReset(); });
 
   it('guarda o token em cookie httpOnly e não o devolve ao navegador', async () => {
     upstream.mockResolvedValue(json({ success: true, data: { token: 'segredo', name: 'Ana' } }));
@@ -39,6 +39,20 @@ describe('proxy da API', () => {
     upstream.mockResolvedValue(json({ success: true }));
     const response = await call('vendas', { method: 'POST', body: '{}', headers: { host: '127.0.0.1:3000', 'x-forwarded-host': 'loja.test', origin: 'https://loja.test' } });
     expect(response.status).toBe(200);
+  });
+
+  it('não repassa o IP informado pelo próprio cliente', async () => {
+    vi.stubEnv('CLIENT_IP_HEADER', '');
+    upstream.mockResolvedValue(json({ success: true }));
+    await call('login', { method: 'POST', body: '{}', headers: { 'x-forwarded-for': '203.0.113.9' } });
+    expect(upstream.mock.calls[0][1].headers.get('x-forwarded-for')).toBeNull();
+  });
+
+  it('repassa o IP do cabeçalho configurado e ignora o forjado', async () => {
+    vi.stubEnv('CLIENT_IP_HEADER', 'cf-connecting-ip');
+    upstream.mockResolvedValue(json({ success: true }));
+    await call('login', { method: 'POST', body: '{}', headers: { 'x-forwarded-for': '1.1.1.1', 'cf-connecting-ip': '203.0.113.9' } });
+    expect(upstream.mock.calls[0][1].headers.get('x-forwarded-for')).toBe('203.0.113.9');
   });
 
   it('informa indisponibilidade quando a API não responde', async () => {
