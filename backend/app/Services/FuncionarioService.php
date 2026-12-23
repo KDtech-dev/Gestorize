@@ -19,6 +19,7 @@ class FuncionarioService
         private AutoridadeService $autoridade,
         private CredencialService $credenciais,
         private EnderecoService $enderecos,
+        private AuditoriaService $auditoria,
     ) {}
 
     public function criar(array $dados): Funcionario
@@ -72,6 +73,7 @@ class FuncionarioService
             $funcionario = Funcionario::with(['user', 'endereco'])->findOrFail($id);
             $user = $funcionario->user;
             $ator = Auth::user();
+            $acessoAnterior = AuditoriaService::retratoDeAcesso($user);
             $proprio = $user->is($ator);
 
             $this->autoridade->garantirGestaoDe($ator, $user);
@@ -101,6 +103,7 @@ class FuncionarioService
             }
 
             $this->definirPermissoes($user, $dados);
+            $this->auditoria->acesso($user, $acessoAnterior, AuditoriaService::retratoDeAcesso($user));
 
             return $this->carregar($funcionario);
         });

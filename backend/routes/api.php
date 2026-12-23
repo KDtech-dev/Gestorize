@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AcessoController;
 use App\Http\Controllers\Api\AjudaController;
+use App\Http\Controllers\Api\AuditoriaController;
 use App\Http\Controllers\Api\DashboardController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ProdutoController;
@@ -53,6 +54,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/relatorios', [RelatorioController::class, 'index'])
         ->middleware('role_or_permission:admin|relatorios.ver');
 
+
+    Route::get('/auditoria', AuditoriaController::class)->middleware('permission:acessos.gerenciar');
 
     Route::prefix('acessos')->middleware(['auth:sanctum', 'permission:acessos.gerenciar'])->group(function () {
         Route::get('/papeis', [AcessoController::class, 'papeis']);

@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AcessoService
 {
-    public function __construct(private AutoridadeService $autoridade) {}
+    public function __construct(private AutoridadeService $autoridade, private AuditoriaService $auditoria) {}
 
     public function listarPapeis()
     {
@@ -51,7 +51,10 @@ class AcessoService
             );
         }
 
+        $antes = $role->permissions->pluck('name')->sort()->values()->all();
         $role->syncPermissions($permissoes);
+        $depois = $role->load('permissions:id,name')->permissions->pluck('name')->sort()->values()->all();
+        $this->auditoria->acesso($role, ['permissoes' => $antes], ['permissoes' => $depois]);
 
         return $role->load('permissions:id,name');
     }
@@ -67,7 +70,9 @@ class AcessoService
         $permissoesDoPapel = $user->getPermissionsViaRoles()->pluck('name')->all();
         $permissoesExtras = array_values(array_diff($permissoes, $permissoesDoPapel));
 
+        $antes = AuditoriaService::retratoDeAcesso($user);
         $user->syncPermissions($permissoesExtras);
+        $this->auditoria->acesso($user, $antes, AuditoriaService::retratoDeAcesso($user));
 
         return $user;
     }

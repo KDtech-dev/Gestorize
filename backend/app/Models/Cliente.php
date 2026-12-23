@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\BelongsToOrganization;
 
 class Cliente extends Model
 {
-    use HasUuids, HasFactory, BelongsToOrganization;
+    use Auditavel, HasUuids, HasFactory, BelongsToOrganization;
 
     protected $fillable = [
         'nome',

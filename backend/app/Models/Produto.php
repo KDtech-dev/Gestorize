@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\BelongsToOrganization;
 
 class Produto extends Model
 {
-    use HasUuids, HasFactory, BelongsToOrganization, SoftDeletes;
+    use Auditavel, HasUuids, HasFactory, BelongsToOrganization, SoftDeletes;
 
     protected $fillable = [
         'nome',

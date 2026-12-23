@@ -6,11 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\BelongsToOrganization;
 
 class Funcionario extends Model
 {
-    use BelongsToOrganization;
+    use Auditavel, BelongsToOrganization;
 
     protected static function booted(): void
     {
