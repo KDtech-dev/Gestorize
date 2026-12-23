@@ -40,6 +40,7 @@ class RolesSeeder extends Seeder
                 P::VENDAS_VER,
                 P::VENDAS_CRIAR,
                 P::VENDAS_ESTORNAR,
+                P::VENDAS_DESCONTO,
                 P::USERS_VER,
                 P::USERS_DADOS_SENSIVEIS_VER,
                 P::USERS_CRIAR,

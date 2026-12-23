@@ -56,6 +56,7 @@ export default function NovaVenda() {
   const podeCriar = canSell(user);
   const podeVerClientes = can(user, 'clientes.ver');
   const podeVerOrcamentos = can(user, 'orcamentos.ver');
+  const podeDarDesconto = can(user, 'vendas.desconto');
   const [produtos, setProdutos] = useState<ProdutoType[]>([]);
   const [orcamentos, setOrcamentos] = useState<OrcamentoType[]>([]);
   const [carrinho, setCarrinho] = useState<CarrinhoItem[]>([]);
@@ -139,7 +140,7 @@ export default function NovaVenda() {
   }, [carregar, navigation, route.params?.retomarVendaId]));
 
   const subtotal = carrinho.reduce((soma, item) => soma + Number(item.precoUnitario ?? item.produto.preco_venda ?? 0) * item.quantidade, 0);
-  const descontoInformado = Math.max(0, lerDesconto(desconto, descontoPercentual));
+  const descontoInformado = podeDarDesconto ? Math.max(0, lerDesconto(desconto, descontoPercentual)) : 0;
   const descontoAplicado = Math.min(subtotal, descontoPercentual ? subtotal * Math.min(descontoInformado, 100) / 100 : descontoInformado);
   const total = subtotal - descontoAplicado;
   const logoOrganizacaoValor = user?.organization?.settings?.logo_url ?? user?.organization?.settings?.logo;
@@ -377,19 +378,23 @@ export default function NovaVenda() {
                 <Pressable onPress={() => atualizarQuantidade(produto.id, 1)}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.primary} /></Pressable>
               </View>
             ))}
-            <View style={styles.discountHeader}>
-              <Text style={[styles.paymentLabel, { color: colors.text }]}>Desconto</Text>
-              <View style={[styles.discountModes, { backgroundColor: colors.background, borderColor: colors.border }]} accessibilityRole="radiogroup">
-                <Pressable accessibilityRole="radio" accessibilityState={{ selected: descontoPercentual }} accessibilityLabel="Desconto percentual" onPress={() => selecionarModoDesconto(true)} style={[styles.discountMode, { backgroundColor: descontoPercentual ? corAcao : 'transparent' }]}>
-                  <Text style={[styles.discountModeText, { color: descontoPercentual ? '#fff' : colors.text }]}>% Percentual</Text>
-                </Pressable>
-                <Pressable accessibilityRole="radio" accessibilityState={{ selected: !descontoPercentual }} accessibilityLabel="Desconto em valor" onPress={() => selecionarModoDesconto(false)} style={[styles.discountMode, { backgroundColor: !descontoPercentual ? corAcao : 'transparent' }]}>
-                  <Text style={[styles.discountModeText, { color: !descontoPercentual ? '#fff' : colors.text }]}>R$ Valor</Text>
-                </Pressable>
+            {podeDarDesconto && (
+              <>
+              <View style={styles.discountHeader}>
+                <Text style={[styles.paymentLabel, { color: colors.text }]}>Desconto</Text>
+                <View style={[styles.discountModes, { backgroundColor: colors.background, borderColor: colors.border }]} accessibilityRole="radiogroup">
+                  <Pressable accessibilityRole="radio" accessibilityState={{ selected: descontoPercentual }} accessibilityLabel="Desconto percentual" onPress={() => selecionarModoDesconto(true)} style={[styles.discountMode, { backgroundColor: descontoPercentual ? corAcao : 'transparent' }]}>
+                    <Text style={[styles.discountModeText, { color: descontoPercentual ? '#fff' : colors.text }]}>% Percentual</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="radio" accessibilityState={{ selected: !descontoPercentual }} accessibilityLabel="Desconto em valor" onPress={() => selecionarModoDesconto(false)} style={[styles.discountMode, { backgroundColor: !descontoPercentual ? corAcao : 'transparent' }]}>
+                    <Text style={[styles.discountModeText, { color: !descontoPercentual ? '#fff' : colors.text }]}>R$ Valor</Text>
+                  </Pressable>
+                </View>
               </View>
-            </View>
-            <TextInput value={desconto} onChangeText={(valor) => setDesconto(formatarDesconto(valor, descontoPercentual))} keyboardType="decimal-pad" placeholder={descontoPercentual ? 'Informe o percentual' : 'R$ 0,00'} placeholderTextColor={colors.muted} style={[styles.discountInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
-            <Text style={[styles.hint, { color: colors.muted }]}>Desconto aplicado: {moeda(descontoAplicado)}</Text>
+              <TextInput value={desconto} onChangeText={(valor) => setDesconto(formatarDesconto(valor, descontoPercentual))} keyboardType="decimal-pad" placeholder={descontoPercentual ? 'Informe o percentual' : 'R$ 0,00'} placeholderTextColor={colors.muted} style={[styles.discountInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]} />
+              <Text style={[styles.hint, { color: colors.muted }]}>Desconto aplicado: {moeda(descontoAplicado)}</Text>
+              </>
+            )}
             <Text style={[styles.paymentLabel, { color: colors.text }]}>Forma de pagamento</Text>
             <View style={styles.paymentOptions}>{([
               ['pix', 'Pix'], ['dinheiro', 'Dinheiro'], ['debito', 'Débito'], ['credito', 'Crédito'],
