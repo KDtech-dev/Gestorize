@@ -157,7 +157,7 @@ export default function NovoProduto() {
             ], { cancelable: false });
         } catch (error) {
             if (operacao) {
-                try { await cancelarOperacaoEtiquetas(operacao.id); } catch { operacao = null; }
+                await cancelarOperacaoEtiquetas(operacao.id).catch(() => undefined);
             }
             Toast.show({ type: "error", text1: "Não foi possível abrir a impressão da etiqueta." });
         }

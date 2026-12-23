@@ -6,7 +6,7 @@ import { Icon } from '@iconify/react';
 import { MenuItem, TextField } from '@mui/material';
 import { UserAvatar } from '@/components/UserAvatar';
 import { cleanCnpj, formatCnpj, formatCpf } from '@/lib/documents';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, unwrapList } from '@/lib/api';
 import { isValidQuantity } from '@/lib/quantity';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -39,11 +39,6 @@ const empty = (module: Module): Row => module === 'fornecedores'
     ? { name: '', email: '', password: '', password_confirmation: '', telefone: '', cpf: '', data_nascimento: '', role: 'funcionario', permissions: [] }
     : { titulo: '', cliente_id: '', itens: [] };
 
-function list(payload: unknown): Row[] {
-  let current: any = payload;
-  for (let i = 0; i < 5 && current && !Array.isArray(current); i++) current = current.data;
-  return Array.isArray(current) ? current : [];
-}
 function record(payload: unknown): Row {
   let current: any = payload;
   for (let i = 0; i < 5 && current?.data && !Array.isArray(current.data); i++) current = current.data;
@@ -95,7 +90,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
     })).then(async (entries) => {
       if (!active) return;
       const mapped: Record<string, any[]> = {};
-      entries.forEach(([key, payload]) => mapped[key] = list(payload));
+      entries.forEach(([key, payload]) => mapped[key] = unwrapList<Row>(payload));
       setOptions(mapped);
       if (module === 'funcionarios' && canEditAccess) {
         setPermissions((mapped.permissions ?? []) as EmployeePermission[]);
@@ -214,7 +209,7 @@ export function BusinessEditorPage({ module, recordId }: Props) {
     <Input label="Telefone" name="telefone" value={form.telefone} onChange={change} placeholder="(11) 99999-9999" />
     <Input label="CPF" name="cpf" value={form.cpf} onChange={change} required hint="Informe os 11 dígitos do CPF." placeholder="000.000.000-00" />
     <Input label="Data de nascimento" name="data_nascimento" value={String(form.data_nascimento ?? '').slice(0, 10)} onChange={change} type="date" required />
-    {!isSelf && canEditAccess && <div className={styles.field}><TextField fullWidth select label="Perfil de acesso" value={form.role ?? 'funcionario'} onChange={async (event) => { const role = String(event.target.value); change('role', role); try { const roles = list(await apiFetch<unknown>('/acessos/papeis')); setInherited((roles.find((item) => item.name === role)?.permission_ids ?? []).map(String)); } catch { setInherited([]); } }} sx={entityFieldSx} slotProps={{ select: { MenuProps: entityMenuProps } }}><MenuItem value="funcionario">Funcionário</MenuItem><MenuItem value="gestor">Gestor</MenuItem></TextField></div>}
+    {!isSelf && canEditAccess && <div className={styles.field}><TextField fullWidth select label="Perfil de acesso" value={form.role ?? 'funcionario'} onChange={async (event) => { const role = String(event.target.value); change('role', role); try { const roles = unwrapList<Row>(await apiFetch<unknown>('/acessos/papeis')); setInherited((roles.find((item) => item.name === role)?.permission_ids ?? []).map(String)); } catch { setInherited([]); } }} sx={entityFieldSx} slotProps={{ select: { MenuProps: entityMenuProps } }}><MenuItem value="funcionario">Funcionário</MenuItem><MenuItem value="gestor">Gestor</MenuItem></TextField></div>}
   </>;
 
   return <main className={pageStyles.page}>

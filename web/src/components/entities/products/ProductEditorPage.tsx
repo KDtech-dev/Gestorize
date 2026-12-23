@@ -190,7 +190,7 @@ export function ProductEditorPage({ productId }: { productId?: string }) {
     } catch (reason) {
       printWindow.close();
       if (operation) {
-        try { await cancelLabelOperation(operation.id); } catch { setPrintingLabel(false); }
+        await cancelLabelOperation(operation.id).catch(() => undefined);
       }
       showToast(reason instanceof Error ? reason.message : 'Não foi possível imprimir a etiqueta.', 'error');
     } finally {

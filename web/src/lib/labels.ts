@@ -1,5 +1,5 @@
 import { newUuid } from '@/lib/uuid';
-import { apiFetch, unwrap } from '@/lib/api';
+import { apiFetch, unwrap, unwrapList } from '@/lib/api';
 
 export type LabelOperationType = 'pendentes' | 'todos' | 'selecionados' | 'reimpressao';
 export type LabelProduct = {
@@ -46,14 +46,6 @@ export const LABEL_PRINT_FORMATS = [
 ] as const;
 export type LabelPrintFormat = typeof LABEL_PRINT_FORMATS[number]['id'];
 export const isLabelPrintFormat = (value: string): value is LabelPrintFormat => LABEL_PRINT_FORMATS.some((format) => format.id === value);
-
-export const unwrapList = <T,>(payload: unknown): T[] => {
-  let current: unknown = payload;
-  for (let index = 0; index < 5 && current && !Array.isArray(current); index += 1) {
-    current = (current as { data?: unknown }).data;
-  }
-  return Array.isArray(current) ? current as T[] : [];
-};
 
 export const getLabelProducts = () => apiFetch<unknown>('/etiquetas/produtos').then(unwrapList<LabelProduct>);
 export const getLabelHistory = () => apiFetch<unknown>('/etiquetas/historico').then(unwrapList<LabelOperation>);
