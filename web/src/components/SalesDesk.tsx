@@ -6,7 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { Alert, Box, Button, ButtonBase, Collapse, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { canSell, useAuth } from '@/context/AuthContext';
-import { ApiError, apiFetch } from '@/lib/api';
+import { ApiError, apiFetch, unwrapList } from '@/lib/api';
+import { money } from '@/lib/money';
 import { SalesCheckout, type DiscountMode, type SaleCustomer, type SaleQuote } from '@/components/sales/SalesCheckout';
 import type { PaymentMethod } from '@/components/sales/types';
 import { useToast } from '@/context/ToastContext';
@@ -21,19 +22,12 @@ type Quote = SaleQuote & { itens: Array<SaleQuote['itens'][number] & { produto?:
 type Sale = { id: string; usuario_id?: string; valor_total: number | string; desconto?: number | string; vendido_em: string; vendedor?: string; cliente_nome?: string; cliente_id?: string | null; orcamento_id?: string | null; forma_pagamento?: PaymentMethod | null; status?: 'concluida' | 'estornada'; itens?: Array<{ id: string; produto_id?: string | null; produto_nome: string; quantidade: number; preco_unitario: number | string; subtotal: number | string }> };
 type CartRow = { produto: Product; quantidade: number; precoUnitario?: number };
 
-function list<T>(payload: unknown): T[] {
-  let node = payload as { data?: unknown };
-  for (let i = 0; i < 3 && node && !Array.isArray(node); i++) node = node.data as typeof node;
-  return Array.isArray(node) ? node as T[] : [];
-}
-
 function record<T>(payload: unknown): T | null {
   let node = payload as { data?: unknown; id?: unknown };
   for (let i = 0; i < 4 && node && !node.id; i++) node = node.data as typeof node;
   return node && node.id ? node as T : null;
 }
 
-const money = (value: unknown) => Number(value ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const panelSx = { border: '1px solid var(--line)', borderRadius: '14px', bgcolor: 'var(--card)', color: 'var(--ink)', boxShadow: '0 5px 18px #0f172a0a' };
 
 export function SalesDesk() {
@@ -80,10 +74,10 @@ export function SalesDesk() {
       can('vendas.ver') || canSell(user) ? apiFetch<unknown>(`${salesPath}?por_pagina=30`) : Promise.resolve([]),
       can('orcamentos.ver') ? apiFetch<unknown>('/orcamentos?vendavel=1') : Promise.resolve([]),
     ]);
-    const loadedProducts = list<Product>(productData);
+    const loadedProducts = unwrapList<Product>(productData);
     setProducts(loadedProducts);
-    setSales(list<Sale>(salesData));
-    setQuotes(list<Quote>(quoteData));
+    setSales(unwrapList<Sale>(salesData));
+    setQuotes(unwrapList<Quote>(quoteData));
     return loadedProducts;
   };
 
@@ -91,7 +85,7 @@ export function SalesDesk() {
     setDateLabel(new Date().toLocaleDateString('pt-BR'));
     load().then(async (loadedProducts) => {
       if (!returnedSaleId) return;
-      const sale = list<Sale>(await apiFetch<unknown>(`${salesPath}?id=${encodeURIComponent(returnedSaleId)}`)).find((item) => item.status === 'estornada');
+      const sale = unwrapList<Sale>(await apiFetch<unknown>(`${salesPath}?id=${encodeURIComponent(returnedSaleId)}`)).find((item) => item.status === 'estornada');
       if (!sale) throw new Error('A venda estornada não foi encontrada para recuperar o carrinho.');
       const rows = (sale.itens ?? []).map((item) => {
         const product = loadedProducts.find((candidate) => candidate.id === item.produto_id);

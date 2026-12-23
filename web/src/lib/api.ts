@@ -42,3 +42,9 @@ export type ApiEnvelope<T> = {
 export function unwrap<T>(payload: ApiEnvelope<T> | T): T {
   return (payload as ApiEnvelope<T>)?.data ?? (payload as T);
 }
+
+export function unwrapList<T>(payload: unknown): T[] {
+  let current = payload as { data?: unknown } | null | undefined;
+  for (let depth = 0; depth < 5 && current && !Array.isArray(current); depth++) current = current.data as typeof current;
+  return Array.isArray(current) ? current as T[] : [];
+}

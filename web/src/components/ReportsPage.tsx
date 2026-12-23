@@ -1,5 +1,6 @@
 'use client';
 
+import { money } from '@/lib/money';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Icon } from '@iconify/react';
@@ -15,7 +16,6 @@ const summaryIcons: Record<string, string> = { valor_orcado: 'mdi:cash-multiple'
 const reportKinds = [{ value: 'movimentacao', label: 'Movimentações' }, { value: 'vendas', label: 'Vendas' }, { value: 'orcamentos', label: 'Orçamentos' }, { value: 'clientes', label: 'Clientes' }, { value: 'produtos', label: 'Produtos' }];
 const periods = [{ value: 'hoje', label: 'Hoje' }, { value: 'semana', label: 'Esta semana' }, { value: 'mes', label: 'Este mês' }, { value: 'ano', label: 'Este ano' }];
 const chartTypes: Array<{ value: ChartType; label: string; icon: string }> = [{ value: 'colunas', label: 'Colunas', icon: 'mdi:chart-bar' }, { value: 'area', label: 'Área', icon: 'mdi:chart-areaspline' }, { value: 'rosca', label: 'Rosca', icon: 'mdi:chart-donut' }];
-const money = (number: number) => Number(number ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const numericTotals = (totals: Record<string, unknown>) => Object.entries(totals).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]));
 
 function groupAdjacentEqualValues(labels: string[], values: number[], sumGroupedValues = false) {

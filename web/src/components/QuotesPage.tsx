@@ -14,12 +14,6 @@ import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPa
 type Quote = Record<string, any>;
 const PAGE_SIZE = 9;
 
-function unwrapList(payload: unknown): Quote[] {
-  let current = payload as { data?: unknown };
-  for (let i = 0; i < 4 && current && !Array.isArray(current); i++) current = current.data as typeof current;
-  return Array.isArray(current) ? current as Quote[] : [];
-}
-
 function statusOf(quote: Quote) { return String(quote.status ?? 'pendente').toLocaleLowerCase(); }
 function statusLabel(status: string) {
   if (status === 'aprovado') return 'Aprovado';

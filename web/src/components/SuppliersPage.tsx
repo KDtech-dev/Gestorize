@@ -5,19 +5,13 @@ import { Icon } from '@iconify/react';
 import { useRouter } from 'next/navigation';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
 import { formatCnpj } from '@/lib/documents';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, unwrapList } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { UserAvatar } from '@/components/UserAvatar';
 import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPagination, EntitySummaryCard } from '@/components/entities/EntityPageParts';
 
 type Supplier = Record<string, any>;
 const PAGE_SIZE = 9;
-
-function unwrapList(payload: unknown): Supplier[] {
-  let current = payload as { data?: unknown };
-  for (let i = 0; i < 4 && current && !Array.isArray(current); i++) current = current.data as typeof current;
-  return Array.isArray(current) ? current as Supplier[] : [];
-}
 
 function SupplierCard({ supplier, selected, onSelect, onEdit, onDelete }: { supplier: Supplier; selected: boolean; onSelect: () => void; onEdit: () => void; onDelete: () => void }) {
   const name = String(supplier.nome ?? 'Fornecedor');
@@ -80,10 +74,10 @@ export function SuppliersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const reload = async () => setSuppliers(unwrapList(await apiFetch<unknown>('/fornecedores')));
+  const reload = async () => setSuppliers(unwrapList<Supplier>(await apiFetch<unknown>('/fornecedores')));
   useEffect(() => {
     apiFetch<unknown>('/fornecedores')
-      .then((payload) => setSuppliers(unwrapList(payload)))
+      .then((payload) => setSuppliers(unwrapList<Supplier>(payload)))
       .catch((reason) => setError(reason instanceof Error ? reason.message : 'Não foi possível carregar os fornecedores.'))
       .finally(() => setLoading(false));
   }, []);

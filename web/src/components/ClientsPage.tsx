@@ -16,12 +16,6 @@ import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPa
 type Client = Record<string, any>;
 const PAGE_SIZE = 9;
 
-function unwrapList(payload: unknown): Client[] {
-  let current = payload as { data?: unknown };
-  for (let i = 0; i < 4 && current && !Array.isArray(current); i++) current = current.data as typeof current;
-  return Array.isArray(current) ? current as Client[] : [];
-}
-
 function clientType(client: Client) {
   return String(client.tipo ?? '').toLowerCase() === 'pj' ? 'Pessoa jurídica' : 'Pessoa física';
 }

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Icon } from '@iconify/react';
 import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
-import { apiFetch } from '@/lib/api';
+import { money } from '@/lib/money';
+import { apiFetch, unwrapList } from '@/lib/api';
 import { usePagedList } from '@/lib/usePagedList';
 import { useSummary } from '@/lib/useSummary';
 import { formatQuantity } from '@/lib/quantity';
@@ -15,17 +16,6 @@ import { EntityActionButton, EntityDirectoryHeading, EntityPageHeading, EntityPa
 type Product = Record<string, any>;
 type Category = { id: string; nome: string };
 const PAGE_SIZE = 9;
-
-function unwrapList(payload: unknown): Product[] {
-  let current = payload as { data?: unknown };
-  for (let i = 0; i < 4 && current && !Array.isArray(current); i++) current = current.data as typeof current;
-  return Array.isArray(current) ? current as Product[] : [];
-}
-
-function money(value: unknown) {
-  const amount = Number(value ?? 0);
-  return Number.isFinite(amount) ? amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—';
-}
 
 function ProductCard({ product, selected, canEdit, onSelect, onEdit, onDelete }: { product: Product; selected: boolean; canEdit: boolean; onSelect: () => void; onEdit: () => void; onDelete: () => void }) {
   const name = String(product.nome ?? 'Produto');
@@ -104,7 +94,7 @@ export function ProductsPage() {
   const error = actionError || listError;
 
   useEffect(() => {
-    apiFetch<unknown>('/categorias').then((payload) => setCategories(unwrapList(payload) as Category[])).catch(() => setCategories([]));
+    apiFetch<unknown>('/categorias').then((payload) => setCategories(unwrapList<Category>(payload))).catch(() => setCategories([]));
   }, []);
 
   useEffect(() => {
