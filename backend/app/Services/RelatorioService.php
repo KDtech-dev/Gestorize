@@ -7,6 +7,7 @@ use App\Models\Orcamento;
 use App\Models\Produto;
 use App\Models\Venda;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 class RelatorioService
 {
@@ -24,10 +25,7 @@ class RelatorioService
             ->with('categoria:id,nome')
             ->whereBetween('created_at', [$inicio, $fim])
             ->get(['id', 'categoria_id', 'created_at']);
-        $vendas = Venda::query()
-            ->where('status', 'concluida')
-            ->whereBetween('vendido_em', [$inicio, $fim])
-            ->get(['vendido_em', 'valor_total', 'desconto', 'forma_pagamento']);
+        $vendas = $this->vendasAgrupadas($periodo, $inicio, $fim);
 
         $orcamentosAnteriores = Orcamento::query()
             ->whereBetween('created_at', [$inicioAnterior, $fimAnterior]);
@@ -42,13 +40,13 @@ class RelatorioService
         $valorOrcado = (float) $orcamentos->sum(fn ($item) => (float) $item->valor_total);
         $totalOrcamentos = $orcamentos->count();
         $totalClientes = $clientes->count();
-        $totalVendas = $vendas->count();
+        $totalVendas = (int) $vendas->sum('quantidade');
         $faturamentoVendas = (float) $vendas->sum(fn ($item) => (float) $item->valor_total);
         $descontosVendas = (float) $vendas->sum(fn ($item) => (float) $item->desconto);
         $formasPagamento = $vendas->groupBy(fn ($item) => $item->forma_pagamento ?: 'nao_informado')
             ->map(fn ($itens, $forma) => [
                 'forma' => $forma,
-                'quantidade' => $itens->count(),
+                'quantidade' => (int) $itens->sum('quantidade'),
                 'valor' => round((float) $itens->sum(fn ($item) => (float) $item->valor_total), 2),
             ])->sortByDesc('valor')->values();
 
@@ -98,6 +96,21 @@ class RelatorioService
             ],
             'serie' => $this->serie($periodo, $tipo, $orcamentos, $clientes, $produtos, $vendas),
         ];
+    }
+
+    private function vendasAgrupadas(string $periodo, CarbonImmutable $inicio, CarbonImmutable $fim): Collection
+    {
+        [$tamanho, $complemento] = $periodo === 'hoje' ? [13, ':00:00'] : [10, ' 00:00:00'];
+        $faixa = "substr(vendido_em, 1, {$tamanho})";
+
+        return Venda::query()
+            ->where('status', 'concluida')
+            ->whereBetween('vendido_em', [$inicio, $fim])
+            ->groupByRaw("{$faixa}, forma_pagamento")
+            ->selectRaw("{$faixa} as faixa, forma_pagamento, count(*) as quantidade, sum(valor_total) as valor_total, sum(desconto) as desconto")
+            ->toBase()
+            ->get()
+            ->each(fn ($linha) => $linha->vendido_em = $linha->faixa.$complemento);
     }
 
     private function intervalo(string $periodo): array
@@ -154,9 +167,11 @@ class RelatorioService
                 default => $data->format('Y-m-d'),
             };
             $indice = array_search($chave, $buckets, true);
-            if ($indice === false) continue;
+            if ($indice === false) {
+                continue;
+            }
 
-            $valores[$indice] += $tipo === 'movimentacao' ? (float) $evento->valor_total : 1;
+            $valores[$indice] += $tipo === 'movimentacao' ? (float) $evento->valor_total : (int) ($evento->quantidade ?? 1);
         }
 
         return ['rotulos' => $labels, 'rotulos_vendas' => $rotulosVendas, 'valores' => $valores, 'vendas' => $valoresVendas, 'faturamento' => $faturamento, 'categorias' => []];
@@ -176,8 +191,10 @@ class RelatorioService
                 default => $data->format('Y-m-d'),
             };
             $indice = array_search($chave, $buckets, true);
-            if ($indice === false) continue;
-            $quantidades[$indice]++;
+            if ($indice === false) {
+                continue;
+            }
+            $quantidades[$indice] += (int) $venda->quantidade;
             $faturamento[$indice] += (float) $venda->valor_total;
         }
 
