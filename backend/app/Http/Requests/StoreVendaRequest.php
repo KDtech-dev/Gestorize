@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Rules\BelongsToCurrentOrganization;
+use Closure;
 
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -22,7 +23,11 @@ class StoreVendaRequest extends FormRequest
             'cliente_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('clientes')],
             'orcamento_id' => ['nullable', 'uuid', new BelongsToCurrentOrganization('orcamentos')],
             'forma_pagamento' => ['nullable', 'in:pix,dinheiro,debito,credito'],
-            'desconto' => ['sometimes', 'numeric', 'min:0'],
+            'desconto' => ['sometimes', 'numeric', 'min:0', function (string $attribute, mixed $value, Closure $fail): void {
+                if ((float) $value > 0 && $this->user()?->can('vendas.desconto') !== true) {
+                    $fail('Você não tem permissão para aplicar desconto.');
+                }
+            }],
         ];
     }
 }

@@ -10,11 +10,7 @@ class AprovarOrcamentoRequest extends FormRequest
     {
         $usuario = $this->user();
 
-        return $usuario !== null && (
-            $usuario->can('orcamentos.criar')
-            || $usuario->can('orcamentos.editar')
-            || $usuario->can('orcamentos.aprovar')
-        );
+        return $usuario?->can('orcamentos.aprovar') === true;
     }
 
     public function rules(): array

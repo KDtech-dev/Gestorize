@@ -84,7 +84,7 @@ export default function NovoOrcamento() {
   const podeCriar = can(user, 'orcamentos.criar');
   const podeEditar = can(user, 'orcamentos.editar');
   const podeExcluir = can(user, 'orcamentos.excluir');
-  const podeAprovar = podeCriar || podeEditar || can(user, 'orcamentos.aprovar');
+  const podeAprovar = can(user, 'orcamentos.aprovar');
 
   const [clientes, setClientes] = useState<ClienteType[]>([]);
   const [produtos, setProdutos] = useState<ProdutoType[]>([]);

@@ -31,6 +31,7 @@ type Props = {
   discountMode: DiscountMode;
   discountInput: string;
   discountDescription: string;
+  canDiscount: boolean;
   paymentMethod: PaymentMethod;
   busy: boolean;
   canCreateSale: boolean;
@@ -98,7 +99,7 @@ export function SalesCheckout(props: Props) {
       </Stack>
     </Paper>
 
-    <Paper className="sales-checkout-card sales-discount-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>
+    {props.canDiscount && <Paper className="sales-checkout-card sales-discount-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>
       <Typography sx={{ mb: 1.1, fontSize: 14, fontWeight: 800 }}>Desconto</Typography>
       <Box role="group" aria-label="Formato do desconto" sx={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: 0.75, mb: 1 }}>
         {([
@@ -131,7 +132,7 @@ export function SalesCheckout(props: Props) {
       <Typography sx={{ mt: 0.75, color: 'var(--muted)', fontSize: 11 }}>
         {props.discountInput ? `Aplicando ${props.discountDescription}` : 'Nenhum desconto aplicado.'}
       </Typography>
-    </Paper>
+    </Paper>}
 
     <Paper className="sales-checkout-card sales-payment-card" sx={{ ...panelSx, p: 2, flexShrink: 0 }}>
       <Typography sx={{ mb: 1.25, fontSize: 14, fontWeight: 800 }}>Forma de pagamento</Typography>
