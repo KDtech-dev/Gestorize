@@ -39,7 +39,7 @@ class Handler extends ExceptionHandler
             return ResponseService::exception(
                 $e,
                 Response::HTTP_INTERNAL_SERVER_ERROR,
-                $e->getMessage() ?? 'Ocorreu um erro inesperado no sistema.'
+                config('app.debug') ? $e->getMessage() : 'Ocorreu um erro inesperado no sistema.'
             );
         });
     }
