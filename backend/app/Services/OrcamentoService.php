@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Orcamento;
 use App\Models\Produto;
+use App\Support\Listagem;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,12 +22,22 @@ class OrcamentoService
         'itens.produto.imagemPrincipal',
     ];
 
-    public function listar()
+    public function listar(array $filtros = [])
     {
-        return Orcamento::with(self::RELACOES)
+        $consulta = Orcamento::with(self::RELACOES)
+            ->when($filtros['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filtros['vendavel'] ?? false, fn ($query) => $query
+                ->where('status', 'aprovado')
+                ->whereDoesntHave('venda', fn ($venda) => $venda->where('status', 'concluida')))
+            ->when($filtros['inicio'] ?? null, fn ($query, $inicio) => $query->where('data_orcamento', '>=', $inicio))
+            ->when($filtros['fim'] ?? null, fn ($query, $fim) => $query->where('data_orcamento', '<=', $fim))
             ->latest('data_orcamento')
             ->latest()
-            ->get();
+            ->orderByDesc('id');
+
+        Listagem::buscar($consulta, $filtros['busca'] ?? null, ['id', 'titulo', 'cliente.nome']);
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function criar(array $dados): Orcamento

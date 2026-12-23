@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Produto;
-use Illuminate\Database\Eloquent\Collection;
+use App\Support\Listagem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -12,17 +12,29 @@ class ProdutoService
 {
     public function __construct(private EstoqueService $estoque) {}
 
-    public function listar(): Collection
+    public function listar(array $filtros = [])
     {
-        return Produto::with([
-            'categoria',
-            'fornecedor',
-            'unidadeMedida',
-            'imagens',
-            'codigosBarras',
-        ])
+        $hoje = now()->toDateString();
+        $consulta = Produto::with(['categoria', 'fornecedor', 'unidadeMedida', 'imagens', 'imagemPrincipal', 'codigosBarras'])
+            ->when($filtros['categoria_id'] ?? null, fn ($query, $categoria) => $categoria === 'sem_categoria'
+                ? $query->whereNull('categoria_id')
+                : $query->where('categoria_id', $categoria))
+            ->when($filtros['estoque'] ?? null, fn ($query, $estoque) => $query->where('estoque', $estoque === 'com' ? '>' : '<=', 0))
+            ->when($filtros['validade'] ?? null, fn ($query, $validade) => match ($validade) {
+                'sem_validade' => $query->whereNull('validade'),
+                'vencidos' => $query->whereDate('validade', '<', $hoje),
+                default => $query->whereDate('validade', '>=', $hoje),
+            })
             ->latest()
-            ->get();
+            ->orderByDesc('id');
+
+        Listagem::buscar(
+            $consulta,
+            $filtros['busca'] ?? null,
+            ['nome', 'descricao', 'codigo_barras', 'codigosBarras.codigo', 'categoria.nome', 'fornecedor.nome'],
+        );
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function buscar(string $id): Produto

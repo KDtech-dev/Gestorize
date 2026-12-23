@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Requests\ListagemRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ProdutoImagemRequest;
 use App\Http\Requests\StoreProdutoRequest;
@@ -22,11 +23,11 @@ class ProdutoController extends Controller
         private ProdutoImagemService $imagemService
     ) {}
 
-    public function index(): JsonResponse
+    public function index(ListagemRequest $request): JsonResponse
     {
         return ResponseService::success(
             ProdutoResource::collection(
-                $this->service->listar()
+                $this->service->listar($request->filtros())
             )
         );
     }

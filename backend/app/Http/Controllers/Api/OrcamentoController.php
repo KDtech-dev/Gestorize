@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Requests\ListagemRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreOrcamentoRequest;
 use App\Http\Requests\AprovarOrcamentoRequest;
@@ -15,10 +16,10 @@ class OrcamentoController extends Controller
 {
     public function __construct(private OrcamentoService $service) {}
 
-    public function index(): JsonResponse
+    public function index(ListagemRequest $request): JsonResponse
     {
         return ResponseService::success(
-            OrcamentoResource::collection($this->service->listar())
+            OrcamentoResource::collection($this->service->listar($request->filtros()))
         );
     }
 

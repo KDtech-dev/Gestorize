@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cliente;
+use App\Support\Listagem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -14,13 +15,21 @@ class ClienteService
         private EnderecoService $enderecos,
     ) {}
 
-    public function listar()
+    public function listar(array $filtros = [])
     {
-        return Cliente::with([
-            'endereco',
-            'dadosPf',
-            'dadosPj',
-        ])->get();
+        $consulta = Cliente::with(['endereco', 'dadosPf', 'dadosPj'])
+            ->when($filtros['tipo'] ?? null, fn ($query, $tipo) => $query->where('tipo', $tipo))
+            ->orderBy('nome')
+            ->orderBy('id');
+
+        Listagem::buscar(
+            $consulta,
+            $filtros['busca'] ?? null,
+            ['nome', 'email', 'telefone', 'dadosPj.razao_social', 'dadosPj.nome_fantasia'],
+            ['telefone', 'dadosPf.cpf', 'dadosPf.rg', 'dadosPj.cnpj'],
+        );
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function criar(array $dados): Cliente

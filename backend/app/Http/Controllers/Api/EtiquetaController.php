@@ -16,7 +16,7 @@ class EtiquetaController extends Controller
 {
     public function produtos(): JsonResponse
     {
-        $produtos = Produto::with(['categoria', 'fornecedor', 'unidadeMedida', 'imagens'])
+        $produtos = Produto::with(['categoria', 'fornecedor', 'unidadeMedida', 'imagens', 'imagemPrincipal'])
             ->latest()->get();
 
         $produtos->each(function (Produto $produto): void {
@@ -44,12 +44,17 @@ class EtiquetaController extends Controller
                 'users.name as usuario_nome',
             ]);
 
-        $operacoes->each(function ($operacao) use ($organizationId): void {
-            $operacao->itens = DB::table('etiqueta_operacao_itens')
-                ->where('organization_id', $organizationId)
-                ->where('operacao_id', $operacao->id)
-                ->orderBy('produto_nome')
-                ->get(['produto_id', 'produto_nome', 'codigo_barras', 'categoria_nome', 'fornecedor_nome', 'unidade_sigla', 'preco_venda', 'quantidade']);
+        $itens = DB::table('etiqueta_operacao_itens')
+            ->where('organization_id', $organizationId)
+            ->whereIn('operacao_id', $operacoes->pluck('id'))
+            ->orderBy('produto_nome')
+            ->get(['operacao_id', 'produto_id', 'produto_nome', 'codigo_barras', 'categoria_nome', 'fornecedor_nome', 'unidade_sigla', 'preco_venda', 'quantidade'])
+            ->groupBy('operacao_id');
+
+        $operacoes->each(function ($operacao) use ($itens): void {
+            $operacao->itens = $itens->get($operacao->id, collect())
+                ->map(fn ($item) => collect($item)->except('operacao_id'))
+                ->values();
         });
 
         return ResponseService::success($operacoes);

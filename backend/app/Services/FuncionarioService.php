@@ -56,7 +56,7 @@ class FuncionarioService
                 'roles',
                 fn ($roles) => $roles->where('name', 'admin'),
             ))
-            ->with(['user.roles', 'user.permissions', 'endereco'])
+            ->with(['user.roles.permissions', 'user.permissions', 'endereco'])
             ->latest()
             ->orderBy('id')
             ->paginate(15);
@@ -64,7 +64,7 @@ class FuncionarioService
 
     public function buscar(string $id): Funcionario
     {
-        return Funcionario::with(['user.roles', 'user.permissions', 'endereco'])->findOrFail($id);
+        return Funcionario::with(['user.roles.permissions', 'user.permissions', 'endereco'])->findOrFail($id);
     }
 
     public function atualizar(string $id, array $dados): Funcionario
@@ -162,6 +162,6 @@ class FuncionarioService
 
     private function carregar(Funcionario $funcionario): Funcionario
     {
-        return $funcionario->fresh(['user.roles', 'user.permissions', 'endereco']);
+        return $funcionario->fresh(['user.roles.permissions', 'user.permissions', 'endereco']);
     }
 }

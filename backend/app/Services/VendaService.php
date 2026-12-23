@@ -8,6 +8,7 @@ use App\Models\Venda;
 use App\Models\Cliente;
 use App\Models\Orcamento;
 use App\Models\Funcionario;
+use App\Support\Listagem;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -21,17 +22,21 @@ class VendaService
 
     public function __construct(private EstoqueService $estoque) {}
 
-    public function listar()
+    public function listar(array $filtros = [], ?string $usuarioId = null)
     {
-        return Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])->latest('vendido_em')->get();
-    }
-
-    public function listarDoUsuario(string $usuarioId)
-    {
-        return Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])
-            ->where('usuario_id', $usuarioId)
+        $consulta = Venda::with(['usuario', 'cliente', 'itens', 'estornadaPor', 'estornadaAutorizadaPor'])
+            ->when($usuarioId, fn ($query) => $query->where('usuario_id', $usuarioId))
+            ->when($filtros['id'] ?? null, fn ($query, $id) => $query->whereKey($id))
+            ->when($filtros['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filtros['forma_pagamento'] ?? null, fn ($query, $forma) => $query->where('forma_pagamento', $forma))
+            ->when($filtros['inicio'] ?? null, fn ($query, $inicio) => $query->where('vendido_em', '>=', "{$inicio} 00:00:00"))
+            ->when($filtros['fim'] ?? null, fn ($query, $fim) => $query->where('vendido_em', '<=', "{$fim} 23:59:59"))
             ->latest('vendido_em')
-            ->get();
+            ->orderByDesc('id');
+
+        Listagem::buscar($consulta, $filtros['busca'] ?? null, ['id', 'cliente_nome', 'cliente.nome', 'usuario.name']);
+
+        return Listagem::obter($consulta, $filtros);
     }
 
     public function criar(array $dados, string $usuarioId): Venda
@@ -225,7 +230,7 @@ class VendaService
 
             $itens = $venda->itens->sortBy('produto_id')->values();
             $produtoIds = $itens->pluck('produto_id')->filter()->unique()->values();
-            $produtos = Produto::withTrashed()->whereIn('id', $produtoIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $produtos = Produto::withTrashed()->whereIn('id', $produtoIds)->orderByDesc('id')->lockForUpdate()->get()->keyBy('id');
             if ($itens->contains(fn ($item) => empty($item->produto_id)) || $produtos->count() !== $produtoIds->count()) {
                 throw ValidationException::withMessages(['itens' => ['Não foi possível devolver todos os produtos ao estoque. Confira se os produtos da venda ainda existem.']]);
             }

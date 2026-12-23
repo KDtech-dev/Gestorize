@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Requests\ListagemRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ClienteImagemRequest;
 use App\Http\Requests\StoreClienteRequest;
@@ -19,11 +20,11 @@ class ClienteController extends Controller
         private ClienteImagemService $imagemService,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(ListagemRequest $request): JsonResponse
     {
         return ResponseService::success(
             ClienteResource::collection(
-                $this->service->listar()
+                $this->service->listar($request->filtros())
             )
         );
     }
