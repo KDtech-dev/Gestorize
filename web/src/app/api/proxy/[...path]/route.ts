@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isTrustedRequest } from '@/lib/requestOrigin';
 
 const TOKEN_COOKIE = 'gestorize_session';
 const COOKIE_TTL_SECONDS = 3 * 60 * 60;
@@ -11,6 +12,10 @@ const apiUrl = () => {
 };
 
 async function proxy(request: NextRequest, context: RouteContext) {
+  if (!isTrustedRequest(request.method, request.headers)) {
+    return NextResponse.json({ success: false, message: 'Origem da requisição não permitida.' }, { status: 403 });
+  }
+
   const { path } = await context.params;
   const endpoint = path.map(encodeURIComponent).join('/');
   const target = new URL(`${apiUrl()}/${endpoint}`);
