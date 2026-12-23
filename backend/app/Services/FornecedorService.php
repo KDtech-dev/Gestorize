@@ -3,14 +3,12 @@
 namespace App\Services;
 
 use App\Models\Fornecedor;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class FornecedorService
 {
     public function __construct(
-        private FornecedorImagemService $fornecedorImagemService,
         private EnderecoService $enderecos,
     ) {}
 
@@ -24,10 +22,6 @@ class FornecedorService
     public function criar(array $dados): Fornecedor
     {
         return DB::transaction(function () use ($dados) {
-            $avatar = $dados['avatar'] ?? null;
-
-            unset($dados['avatar']);
-
             $endereco = $this->enderecos->salvar(null, $dados['endereco'] ?? null);
 
             unset($dados['endereco']);
@@ -46,13 +40,6 @@ class FornecedorService
             ]);
 
             $fornecedor->categorias()->sync($categoriaIds);
-
-            if ($avatar instanceof UploadedFile) {
-                $this->fornecedorImagemService->salvar(
-                    $fornecedor->id,
-                    $avatar
-                );
-            }
 
             return $fornecedor->load(['endereco', 'categorias']);
         });

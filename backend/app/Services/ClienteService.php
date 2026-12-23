@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 class ClienteService
 {
     public function __construct(
-        private ClienteImagemService $clienteImagemService,
+        private AvatarService $avatar,
         private EnderecoService $enderecos,
     ) {}
 
@@ -55,10 +55,7 @@ class ClienteService
                 : $cliente->dadosPj()->create($dados['pj']);
 
             if ($avatar instanceof UploadedFile) {
-                $this->clienteImagemService->salvar(
-                    $cliente->id,
-                    $avatar
-                );
+                $this->avatar->salvar($cliente, $avatar, 'clientes');
             }
 
             return $cliente->load([
