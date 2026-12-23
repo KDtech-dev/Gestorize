@@ -8,7 +8,9 @@ class CreateUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $alteraAcessos = $this->exists('permissions') || $this->input('role') === 'gestor';
+
+        return ! $alteraAcessos || $this->user()?->can('acessos.gerenciar') === true;
     }
 
     public function rules(): array
