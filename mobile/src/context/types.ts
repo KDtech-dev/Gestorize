@@ -9,8 +9,7 @@ export type Avatar = {
 export type Opcao = {
   id?: string;
   nome?: string;
-
-
+  permite_fracao?: boolean;
 };
 export type ErrorResponseType = {
   success?: boolean;
@@ -155,6 +154,7 @@ export type UnidadeMedidaType = {
   id: string;
   nome: string;
   sigla: string;
+  permite_fracao?: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -175,8 +175,8 @@ export type ProdutoType = {
   etiqueta_status?: 'pendente' | 'impresso';
   etiqueta_impressa_em?: StringfiedDate | null;
   descricao: string | null;
-  preco_custo: number | null;
-  porcentagem_lucro: number | null;
+  preco_custo?: number | null;
+  porcentagem_lucro?: number | null;
   preco_venda: number | null;
   estoque: number;
   data_entrada: StringfiedDate | null;
@@ -189,6 +189,7 @@ export type ProdutoType = {
   unidade_medida_id: string;
   unidade_medida_titulo: string | null;
   unidade_medida_sigla: string | null;
+  unidade_medida_permite_fracao?: boolean;
   imagem_principal: ProdutoImagemType | null;
   imagens: ProdutoImagemType[];
   created_at: StringfiedDate;

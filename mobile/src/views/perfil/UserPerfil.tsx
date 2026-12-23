@@ -122,7 +122,7 @@ export default function UserPerfil() {
         <Text style={[styles.sectionTitle, { color: colors.text }]}>E-mail e senha</Text>
         <Text style={[styles.helper, { color: colors.muted }]}>Para trocar o e-mail ou a senha, confirme a senha atual. As outras sessões abertas serão encerradas.</Text>
         {campo('current_password', 'Senha atual', 'Obrigatória para trocar e-mail ou senha', 'password')}{campo('password', 'Nova senha', 'Deixe em branco para manter', 'password')}{campo('password_confirmation', 'Confirme a nova senha', 'Repita a nova senha', 'password')}
-        <Button title={saving ? 'Salvando...' : 'Salvar alterações'} onPress={salvar} disabled={!isDirty || saving} />
+        <Button title={saving ? 'Salvando...' : 'Salvar alterações'} onPress={() => void salvar()} disabled={!isDirty || saving} />
       </KeyboardAwareScrollView>}
   </View>;
 }

@@ -187,7 +187,7 @@ const Relatorios = ({ navigation }: Props) => {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
   React.useEffect(() => {
     let active = true;

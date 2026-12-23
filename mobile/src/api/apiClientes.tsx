@@ -18,7 +18,7 @@ const getCliente = async (
 };
 
 const createCliente = async (
-    data: z.infer<typeof clienteSchema>
+    data: z.input<typeof clienteSchema>
 ): Promise<ResponseType<ClienteType>> => {
     const response = await getAxios().post("/clientes", data);
 
@@ -27,7 +27,7 @@ const createCliente = async (
 
 const updateCliente = async (
     id: string,
-    data: Partial<z.infer<typeof clienteSchema>>
+    data: Partial<z.input<typeof clienteSchema>>
 ): Promise<ResponseType<ClienteType>> => {
     const response = await getAxios().put(`/clientes/${id}`, data);
 

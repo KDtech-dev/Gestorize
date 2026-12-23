@@ -106,7 +106,7 @@ export const dateToApi = (
 };
 
 export const dateFromApi = (value: string | null | undefined
-): string | null => {
+): string => {
   if (!value) return "";
 
   const [ano, mes, dia] = value.split("-");
@@ -135,15 +135,6 @@ export function formatToIsoDateTime(data: Date | string): string {
   return new Date(data).toISOString();
 }
 
-export function formatCNPJ(cnpj: string): string {
-  const value = clearNumber(cnpj).slice(0, 14);
-
-  return value
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/^(\d{2})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3/$4')
-    .replace(/^(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})(\d)/, '$1.$2.$3/$4-$5');
-}
 const textoSeguro = (valor: unknown): string =>
   typeof valor === "string" ? valor : "";
 
@@ -164,15 +155,6 @@ export function formatCpf(cpf: unknown) {
     .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 }
 
-export function formatCnpj(cnpj: string) {
-  const value = clearNumber(cnpj);
-
-  return value
-    .replace(/(\d{2})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d{1,2})$/, '$1/$2')
-    .replace(/(\d{4})(\d{2})$/, '$1-$2');
-}
 export function formatRg(rg: string) {
   const value = rg.replace(/[^0-9x]/gi, '').toUpperCase().slice(0, 14);
 

@@ -43,7 +43,6 @@ import {
     deleteProduto,
     getProduto,
     removerImagemProduto,
-    substituirImagemPrincipal,
     criarOperacaoEtiquetas,
     concluirOperacaoEtiquetas,
     cancelarOperacaoEtiquetas,
@@ -51,7 +50,7 @@ import {
 } from "@api/apiProdutos";
 import Toast from "react-native-toast-message";
 import Selector from "@components/Selector";
-import { dateFromApi, dateToApi, formatDate, onlyLettersAndNumbers, onlyNumbers, parsePercent, parseReal } from "@core/utils/format";
+import { dateFromApi, dateToApi, formatDate, onlyLettersAndNumbers, parsePercent, parseReal } from "@core/utils/format";
 import { createCategoria, getCategorias, getUnidadesMedida } from "@api/apiCategoria";
 import { produtoSchema } from "@schemas/ProdutoSchema";
 import { getFornecedores } from "@api/apiFornecedores";
@@ -59,6 +58,8 @@ import { useAuth } from "@context/AuthContext";
 import { can } from "@utils/permissions";
 import { FormAccessProvider } from "@context/FormAccessContext";
 import { useUnsavedChangesGuard } from "../../hooks/useUnsavedChangesGuard";
+import AjusteEstoqueModal from "@components/produtos/AjusteEstoqueModal";
+import { formatarQuantidade, lerQuantidade, quantidadeValida } from "@utils/quantidade";
 import ClickableTextCard from "@components/ClickableTextCard";
 import ProdutoFornecedorPicker from "@components/produtos/ProdutoFornecedorPicker";
 import * as Print from "expo-print";
@@ -129,6 +130,11 @@ export default function NovoProduto() {
     const [showCategoriaModal, setShowCategoriaModal] = useState(false);
     const [nomeCategoria, setNomeCategoria] = useState("");
     const [salvandoCategoria, setSalvandoCategoria] = useState(false);
+    const [ajusteVisivel, setAjusteVisivel] = useState(false);
+    const [produtoCriadoId, setProdutoCriadoId] = useState<string | null>(null);
+    const [estoqueTexto, setEstoqueTexto] = useState("0");
+    const estoqueSomenteLeitura = isEditar || produtoCriadoId !== null;
+    const custoVisivel = isCriar || produtoParaEtiqueta?.preco_custo !== undefined;
     const imagensAlteradas = !imagensIguais(imagens, imagensOriginais);
     const imprimirEtiqueta = async () => {
         if (!produtoParaEtiqueta?.codigo_barras) return;
@@ -151,7 +157,7 @@ export default function NovoProduto() {
             ], { cancelable: false });
         } catch (error) {
             if (operacao) {
-                try { await cancelarOperacaoEtiquetas(operacao.id); } catch { /* mantém o histórico aguardando resolução */ }
+                try { await cancelarOperacaoEtiquetas(operacao.id); } catch { operacao = null; }
             }
             Toast.show({ type: "error", text1: "Não foi possível abrir a impressão da etiqueta." });
         }
@@ -162,6 +168,7 @@ export default function NovoProduto() {
         reset,
         watch,
         setValue,
+        getValues,
         formState: {
             isDirty,
         },
@@ -179,6 +186,7 @@ export default function NovoProduto() {
             estoque: 0,
             data_entrada: null,
             validade: null,
+            validade_original: null,
             categoria_id: "",
             categoria_nome: "",
             fornecedor_id: "",
@@ -285,6 +293,7 @@ export default function NovoProduto() {
                     unidadesResponse.data.map((unidade) => ({
                         id: String(unidade.id),
                         nome: `${unidade.nome} (${unidade.sigla})`,
+                    permite_fracao: unidade.permite_fracao,
                     }))
                 );
                 const categoriasDisponiveis: Opcao[] =
@@ -312,6 +321,7 @@ export default function NovoProduto() {
                     unidadesResponse.data.map((unidade) => ({
                         id: String(unidade.id),
                         nome: `${unidade.nome} (${unidade.sigla})`,
+                    permite_fracao: unidade.permite_fracao,
                     }));
 
                 if (
@@ -327,6 +337,7 @@ export default function NovoProduto() {
                             ? ` (${produto.unidade_medida_sigla})`
                             : ""
                             }`,
+                        permite_fracao: produto.unidade_medida_permite_fracao,
                     });
                 }
 
@@ -342,6 +353,7 @@ export default function NovoProduto() {
                     estoque: Number(produto.estoque ?? 0),
                     data_entrada: dateFromApi(produto.data_entrada),
                     validade: dateFromApi(produto.validade),
+                    validade_original: dateFromApi(produto.validade),
                     categoria_id: produto.categoria_id ? String(produto.categoria_id) : "",
                     categoria_nome: produto.categoria_titulo ?? "",
                     fornecedor_id: produto.fornecedor_id ? String(produto.fornecedor_id) : "",
@@ -357,11 +369,6 @@ export default function NovoProduto() {
                         principal: Boolean(imagem.principal),
                         nova: false,
                     })
-                );
-
-                console.log(
-                    'Imagens recebidas pela galeria:',
-                    JSON.stringify(imagensProduto, null, 2)
                 );
 
                 setImagens(imagensProduto);
@@ -416,6 +423,7 @@ export default function NovoProduto() {
                 response.data.map((unidade) => ({
                     id: String(unidade.id),
                     nome: `${unidade.nome} (${unidade.sigla})`,
+                    permite_fracao: unidade.permite_fracao,
                 }))
             );
         } catch (error: any) {
@@ -571,12 +579,39 @@ export default function NovoProduto() {
     };
 
 
+    const enviarImagens = async (id: string) => {
+        const novas = imagens.filter((imagem) => imagem.nova);
+        const enviadas: string[] = [];
+
+        for (const imagem of [...novas.filter((item) => !item.principal), ...novas.filter((item) => item.principal)]) {
+            try {
+                await adicionarImagemProduto(id, imagem.uri, imagem.principal);
+                enviadas.push(imagem.id);
+            } catch {
+                continue;
+            }
+        }
+
+        setImagens((atuais) => atuais.map((imagem) => enviadas.includes(imagem.id) ? { ...imagem, nova: false } : imagem));
+        return novas.length - enviadas.length;
+    };
+
     const onSubmit = async (data: FormData) => {
         if (
             !isCriar &&
             !isDirty &&
             !imagensAlteradas
         ) {
+            return;
+        }
+
+        const unidade = unidadesMedida.find((item) => item.id === data.unidade_medida_id);
+        if (!estoqueSomenteLeitura && lerQuantidade(estoqueTexto) !== 0 && !quantidadeValida(estoqueTexto, Boolean(unidade?.permite_fracao))) {
+            Toast.show({
+                type: "error",
+                text1: "Estoque inválido",
+                text2: unidade?.permite_fracao ? "Use até 3 casas decimais." : "Esta unidade só aceita quantidade inteira.",
+            });
             return;
         }
 
@@ -587,71 +622,38 @@ export default function NovoProduto() {
                 nome: data.nome,
                 codigos_barras: (data.codigos_barras ?? '').split(/[\n,]/).map((codigo) => codigo.trim()).filter(Boolean),
                 descricao: data.descricao || null,
-                preco_custo: data.preco_custo,
-                porcentagem_lucro: data.porcentagem_lucro,
-                preco_venda: data.preco_venda,
-                estoque: data.estoque,
+                ...(custoVisivel ? { preco_custo: data.preco_custo, porcentagem_lucro: data.porcentagem_lucro, preco_venda: data.preco_venda } : {}),
+                ...(estoqueSomenteLeitura ? {} : { estoque: data.estoque }),
                 data_entrada: dateToApi(data.data_entrada),
                 validade: dateToApi(data.validade),
-                categoria_nome: undefined,
                 categoria_id: data.categoria_id,
                 fornecedor_id: data.fornecedor_id || null,
                 unidade_medida_id: data.unidade_medida_id,
             };
 
             if (isCriar) {
-                const response = await createProduto(payload);
+                let id = produtoCriadoId;
+                if (id === null) {
+                    id = (await createProduto({
+                        ...payload,
+                        preco_custo: data.preco_custo,
+                        porcentagem_lucro: data.porcentagem_lucro,
+                        preco_venda: data.preco_venda,
+                        estoque: data.estoque,
+                    })).data.id;
+                    setProdutoCriadoId(id);
+                } else if (podeEditar) {
+                    await updateProduto(id, payload);
+                }
 
-                const novoProdutoId = response.data.id;
-
-                if (imagens.length > 0) {
-                    const imagensOrdenadas = [
-                        ...imagens.filter((imagem) => !imagem.principal),
-                        ...imagens.filter((imagem) => imagem.principal),
-                    ];
-
-                    console.log(
-                        `[Galeria] Total de imagens: ${imagensOrdenadas.length}`
-                    );
-
-                    for (let index = 0; index < imagensOrdenadas.length; index++) {
-                        const imagem = imagensOrdenadas[index];
-
-                        console.log(
-                            `[Galeria] Enviando imagem ${index + 1}/${imagensOrdenadas.length}`,
-                            {
-                                uri: imagem.uri,
-                                principal: imagem.principal,
-                                nova: imagem.nova,
-                            }
-                        );
-
-                        try {
-                            const response = await adicionarImagemProduto(
-                                novoProdutoId,
-                                imagem.uri,
-                                imagem.principal
-                            );
-
-                            console.log(
-                                `[Galeria] Imagem ${index + 1} enviada com sucesso`,
-                                response
-                            );
-                        } catch (error: any) {
-                            console.error(
-                                `[Galeria] Falha na imagem ${index + 1}`,
-                                {
-                                    status: error?.response?.status,
-                                    data: error?.response?.data,
-                                    message: error?.message,
-                                    code: error?.code,
-                                    uri: imagem.uri,
-                                }
-                            );
-
-                            throw error;
-                        }
-                    }
+                const pendentes = await enviarImagens(id);
+                if (pendentes > 0) {
+                    Toast.show({
+                        type: "error",
+                        text1: "Produto cadastrado, mas faltam fotos",
+                        text2: `${pendentes} foto(s) não foram enviadas. Toque no botão para tentar de novo.`,
+                    });
+                    return;
                 }
 
                 Toast.show({
@@ -695,7 +697,7 @@ export default function NovoProduto() {
                     text2: "Alterações salvas com sucesso.",
                 });
 
-                reset(data);
+                reset({ ...data, validade_original: data.validade });
             }
         } catch (error: any) {
             Toast.show({
@@ -710,16 +712,16 @@ export default function NovoProduto() {
         }
     };
 
-    const custo = watch("preco_custo");
-    const lucro = watch("porcentagem_lucro");
-
-    useEffect(() => {
-        const venda = Number((custo * (1 + lucro / 100)).toFixed(2));
-
-        setValue("preco_venda", venda, {
+    const atualizarPrecoVenda = (custo: number, lucro: number) => {
+        setValue("preco_venda", Number((custo * (1 + lucro / 100)).toFixed(2)), {
+            shouldDirty: true,
             shouldValidate: true,
         });
-    }, [custo, lucro, setValue]);
+    };
+
+    const registrarEstoqueAjustado = (estoque: number) => {
+        setProdutoParaEtiqueta((atual) => atual ? { ...atual, estoque } : atual);
+    };
 
     return (
         <FormAccessProvider canEdit={formCanEdit}>
@@ -744,7 +746,7 @@ export default function NovoProduto() {
                     <GaleriaImagens
                         imagens={imagens}
                         onChange={setImagens}
-                        editable={true}
+                        editable={podeEditar}
                         maxImagens={10}
                     />
                 </View>
@@ -854,6 +856,7 @@ export default function NovoProduto() {
                         Valores
                     </Text>
 
+                    {custoVisivel && <>
                     <Controller
                         control={control}
                         name="preco_custo"
@@ -870,7 +873,9 @@ export default function NovoProduto() {
                                     money
                                     onChangeText={(text) => {
                                         const valor = parseReal(text);
-                                        onChange(Number.isNaN(valor) ? 0 : valor,);
+                                        if (valor === value) return;
+                                        onChange(Number.isNaN(valor) ? 0 : valor);
+                                        atualizarPrecoVenda(Number.isNaN(valor) ? 0 : valor, getValues("porcentagem_lucro"));
                                     }}
                                 />
 
@@ -894,13 +899,16 @@ export default function NovoProduto() {
                                     tipo="number"
                                     onChangeText={(text) => {
                                         const valor = parsePercent(text);
+                                        if (valor === value) return;
                                         onChange(Number.isNaN(valor) ? 0 : valor);
+                                        atualizarPrecoVenda(getValues("preco_custo"), Number.isNaN(valor) ? 0 : valor);
                                     }}
                                 />
                                 <InputError message={error?.message} />
                             </>
                         )}
                     />
+                    </>}
 
                     <Controller
                         control={control}
@@ -938,11 +946,14 @@ export default function NovoProduto() {
                                         <EditableTextCard
                                             label="Estoque"
                                             placeholder="0"
-                                            value={String(value ?? "")}
+                                            value={estoqueSomenteLeitura ? formatarQuantidade(produtoParaEtiqueta?.estoque ?? value) : estoqueTexto}
                                             tipo="number"
+                                            editable={!estoqueSomenteLeitura}
                                             onChangeText={(text) => {
-                                                const valor = onlyNumbers(text);
-                                                onChange(valor === "" ? 0 : Number(valor));
+                                                if (estoqueSomenteLeitura) return;
+                                                const quantidade = lerQuantidade(text || "0");
+                                                setEstoqueTexto(text);
+                                                onChange(quantidade);
                                             }}
                                         />
 
@@ -976,6 +987,9 @@ export default function NovoProduto() {
                             />
                         </View>
                     </View>
+                    {isEditar && podeEditar && produtoParaEtiqueta && (
+                        <Button title="Ajustar estoque e ver histórico" variant="outlined" onPress={() => setAjusteVisivel(true)} />
+                    )}
                 </View>
 
 
@@ -1112,7 +1126,7 @@ export default function NovoProduto() {
                             (!isCriar && !isDirty && !imagensAlteradas) ||
                             saving
                         }
-                        onPress={handleSubmit(onSubmit)}
+                        onPress={() => void handleSubmit(onSubmit)()}
                     />}
 
                     {isEditar && podeExcluir && (
@@ -1125,6 +1139,9 @@ export default function NovoProduto() {
                     )}
                 </View>
             </KeyboardAwareScrollView>
+            {produtoParaEtiqueta && (
+                <AjusteEstoqueModal produto={produtoParaEtiqueta} visivel={ajusteVisivel} onFechar={() => setAjusteVisivel(false)} onAjustado={registrarEstoqueAjustado} />
+            )}
             <Modal visible={cameraVisivel} animationType="slide" onRequestClose={() => setCameraVisivel(false)}>
                 <View style={styles.cameraScreen}>
                     <CameraView

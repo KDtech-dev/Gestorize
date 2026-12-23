@@ -1,3 +1,4 @@
+import { formatarCnpj, limparCnpj } from "@utils/documentos";
 import Avatar from "@components/Avatar";
 import Nav from "@components/utilities/Nav";
 import EditableTextCard from "@components/EditableTextCard";
@@ -53,7 +54,6 @@ import { getCep } from "@api/apiCep";
 
 import {
     formatCep,
-    formatCnpj,
     formatTelefone,
     onlyLetters,
     onlyLettersAndNumbers,
@@ -556,11 +556,11 @@ export default function NovoFornecedor() {
                                 <EditableTextCard
                                     label="CNPJ"
                                     placeholder="00.000.000/0000-00"
-                                    value={formatCnpj(value ?? "")}
+                                    value={formatarCnpj(value ?? "")}
                                     editable
-                                    tipo="number"
+                                    tipo="string"
                                     onChangeText={(text) => {
-                                        onChange(onlyNumbers(text, 14));
+                                        onChange(limparCnpj(text));
                                     }}
                                 />
 
@@ -907,7 +907,7 @@ export default function NovoFornecedor() {
                         disabled={
                             (!isDirty && !avatarAlterado) || saving
                         }
-                        onPress={handleSubmit(onSubmit)}
+                        onPress={() => void handleSubmit(onSubmit)()}
                     />}
 
                     {isEditar && podeExcluir && (

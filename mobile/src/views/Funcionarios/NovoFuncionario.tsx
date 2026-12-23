@@ -328,7 +328,7 @@ export default function NovoFuncionario() {
             setSaving(true);
 
             if (isCriar) {
-                const response = await createFuncionario({ ...base, ...senha });
+                const response = await createFuncionario({ ...base, ...senha, role: data.role });
                 const novoId = response.data.id;
 
                 let avatarFalhou = false;
@@ -757,7 +757,7 @@ export default function NovoFuncionario() {
                                 saving ||
                                 (isEditar && !isDirty && !avatarAlterado)
                             }
-                            onPress={handleSubmit(onSubmit)}
+                            onPress={() => void handleSubmit(onSubmit)()}
                         />}
 
                 {isEditar && podeExcluir && (

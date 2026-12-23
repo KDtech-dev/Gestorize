@@ -18,7 +18,7 @@ const getFornecedor = async (
 };
 
 const createFornecedor = async (
-    data: z.infer<typeof fornecedorSchema>
+    data: z.input<typeof fornecedorSchema>
 ): Promise<ResponseType<FornecedorType>> => {
     const response = await getAxios().post("/fornecedores", data);
 
@@ -27,7 +27,7 @@ const createFornecedor = async (
 
 const updateFornecedor = async (
     id: string,
-    data: Partial<z.infer<typeof fornecedorSchema>>
+    data: Partial<z.input<typeof fornecedorSchema>>
 ): Promise<ResponseType<FornecedorType>> => {
     const response = await getAxios().put(`/fornecedores/${id}`, data);
 

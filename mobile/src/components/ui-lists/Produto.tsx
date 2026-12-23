@@ -1,3 +1,4 @@
+import { formatarQuantidade } from '@utils/quantidade';
 import { useState } from 'react';
 
 import {
@@ -182,7 +183,7 @@ const Produto = ({
                       { color: subText },
                     ]}
                   >
-                    Estoque: {estoque} {unidade ?? ''}
+                    Estoque: {formatarQuantidade(estoque)} {unidade ?? ''}
                   </Text>
                 </View>
               )}
@@ -221,7 +222,6 @@ const Produto = ({
         onRequestClose={fecharImagem}
       >
         <StatusBar
-          backgroundColor="rgba(0,0,0,0.92)"
           barStyle="light-content"
         />
 

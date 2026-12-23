@@ -41,7 +41,7 @@ const getFuncionario = async (
 };
 
 const createFuncionario = async (
-    data: z.infer<typeof funcionarioSchema>
+    data: z.input<typeof funcionarioSchema>
 ): Promise<ResponseType<FuncionarioType>> => {
     const response = await getAxios().post("/funcionarios", data);
 
@@ -50,7 +50,7 @@ const createFuncionario = async (
 
 const updateFuncionario = async (
     id: string,
-    data: Partial<z.infer<typeof funcionarioSchema>>
+    data: Partial<z.input<typeof funcionarioSchema>>
 ): Promise<ResponseType<FuncionarioType>> => {
     const response = await getAxios().put(`/funcionarios/${id}`, data);
 

@@ -37,7 +37,7 @@ export default function InputLogin({
   const [isSecure, setIsSecure] = useState(secureTextEntry);
   const [isFocused, setIsFocused] = useState(false);
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const baseColor = isDark ? '#ffffff' : '#000000';
   const backgroundColor = withOpacity(baseColor, 0.09);

@@ -45,6 +45,7 @@ const produtoSchema = z.object({
 
   data_entrada: z.string().nullable(),
   validade: z.string().nullable(),
+  validade_original: z.string().nullable().optional(),
 
   categoria_id: z
     .string()
@@ -75,8 +76,10 @@ const produtoSchema = z.object({
   if (validade && entrada && validade < entrada) {
     ctx.addIssue({ code: 'custom', path: ['validade'], message: 'A validade não pode ser anterior à data de entrada.' });
   }
-  if (validade && validade < new Date().toISOString().slice(0, 10)) {
-    ctx.addIssue({ code: 'custom', path: ['validade'], message: 'Não é possível cadastrar um produto vencido.' });
+  const agora = new Date();
+  const hoje = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}-${String(agora.getDate()).padStart(2, '0')}`;
+  if (validade && validade !== dateToIso(produto.validade_original) && validade < hoje) {
+    ctx.addIssue({ code: 'custom', path: ['validade'], message: 'A validade informada já venceu.' });
   }
 });
 

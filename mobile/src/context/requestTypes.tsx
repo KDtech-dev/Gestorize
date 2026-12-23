@@ -1,4 +1,4 @@
-import { UserType } from 'src/context/types';
+import { UserType } from '@context/types';
 
 export type LoginData = {
   token: string;

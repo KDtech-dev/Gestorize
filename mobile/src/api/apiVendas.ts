@@ -54,9 +54,10 @@ export const estornarVenda = async (id: string, codigoAutorizador: string, senha
 export const registrarVenda = async (
   itens: Array<{ produto_id: string; quantidade: number }>,
   clienteId?: string | null,
-  opcoes?: { orcamentoId?: string | null; formaPagamento?: FormaPagamento; desconto?: number },
+  opcoes?: { orcamentoId?: string | null; formaPagamento?: FormaPagamento; desconto?: number; chave?: string },
 ): Promise<ResponseType<VendaType>> => {
   const response = await getAxios().post('/vendas', {
+    ...(opcoes?.chave ? { idempotency_key: opcoes.chave } : {}),
     itens,
     cliente_id: clienteId ?? null,
     orcamento_id: opcoes?.orcamentoId ?? null,

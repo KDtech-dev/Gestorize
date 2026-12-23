@@ -1,3 +1,4 @@
+import { formatarQuantidade } from '@utils/quantidade';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { Text, List } from 'react-native-paper';
@@ -35,7 +36,7 @@ export default function Vendas() {
   const [scannerVisivel, setScannerVisivel] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const scanEmAndamento = useRef(false);
-  const passwordInput = useRef<TextInput>(null);
+  const passwordInput = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useFocusEffect(useCallback(() => {
     let ativo = true;
@@ -88,7 +89,6 @@ export default function Vendas() {
     const html = createSaleReceiptHtml(venda, user?.organization?.name ?? user?.organization_name ?? 'Loja', typeof logo === 'string' ? logo : null);
     try { await shareSaleReceipt(html, venda.id); }
     catch (error: any) {
-      console.error('Erro ao compartilhar o comprovante da venda:', error);
       Toast.show({ type: 'error', text1: 'Não foi possível compartilhar o comprovante', text2: error?.message ?? 'Tente novamente.' });
     }
   };
@@ -146,7 +146,7 @@ export default function Vendas() {
       <Text style={[styles.detailText, { color: colors.muted }]}>Vendedor: {venda.vendedor || 'Equipe'}</Text>
       <Text style={[styles.detailText, { color: colors.muted }]}>Pagamento: {venda.forma_pagamento ? pagamentos[venda.forma_pagamento] : 'Não informado'}</Text>
       {Number(venda.desconto ?? 0) > 0 ? <Text style={[styles.detailText, { color: colors.muted }]}>Desconto: {moeda(venda.desconto)}</Text> : null}
-      {venda.itens?.map((item) => <View key={item.id} style={[styles.itemRow, { borderColor: colors.border }]}><View style={styles.itemCopy}><Text style={[styles.itemName, { color: colors.text }]}>{item.produto_nome}</Text><Text style={[styles.detailText, { color: colors.muted }]}>{item.quantidade} × {moeda(item.preco_unitario)}</Text></View><Text style={[styles.itemTotal, { color: colors.text }]}>{moeda(item.subtotal)}</Text></View>)}
+      {venda.itens?.map((item) => <View key={item.id} style={[styles.itemRow, { borderColor: colors.border }]}><View style={styles.itemCopy}><Text style={[styles.itemName, { color: colors.text }]}>{item.produto_nome}</Text><Text style={[styles.detailText, { color: colors.muted }]}>{formatarQuantidade(item.quantidade)} × {moeda(item.preco_unitario)}</Text></View><Text style={[styles.itemTotal, { color: colors.text }]}>{moeda(item.subtotal)}</Text></View>)}
       <View style={styles.totalRow}><Text style={[styles.totalLabel, { color: colors.text }]}>Total da venda</Text><Text style={[styles.totalValue, { color: colors.primary }]}>{moeda(venda.valor_total)}</Text></View>
       <View style={styles.historyActions}>
         <Button title="Imprimir comprovante" variant="outlined" onPress={() => void imprimirComprovante(venda)} />
@@ -184,7 +184,7 @@ export default function Vendas() {
       keyExtractor={(venda) => venda.id}
       renderItem={renderVenda}
       ListHeaderComponent={cabecalhoHistorico}
-      ListEmptyComponent={!carregando && !erro ? <Text style={[styles.empty, { color: colors.muted }]}>Ainda não há vendas registradas.</Text> : null}
+      ListEmptyComponent={!carregando && !erro ? <Text style={[styles.empty, { color: colors.muted }]}>Ainda não há vendas registradas.</Text> : undefined}
       contentContainerStyle={styles.content}
       initialNumToRender={8}
       maxToRenderPerBatch={8}
@@ -238,5 +238,5 @@ const styles = StyleSheet.create({
   metricValue: { fontSize: 22, fontWeight: 'bold', marginBottom: 3 }, metricCaption: { fontSize: 10, lineHeight: 14, fontWeight: '700' }, panelHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderWidth: 1, borderRadius: 14, padding: 15 }, heading: { fontSize: 20, fontWeight: '900' },
   empty: { paddingVertical: 20, paddingHorizontal: 4, fontSize: 16 }, error: { paddingVertical: 14, fontSize: 16 }, saleAccordion: { borderWidth: 1, borderRadius: 18, marginBottom: 11, paddingVertical: 8, paddingHorizontal: 8, overflow: 'hidden', shadowRadius: 10, elevation: 3 }, saleIconCircle: { width: 54, height: 54, borderRadius: 15, alignItems: 'center', justifyContent: 'center' }, saleTitle: { fontSize: 16, lineHeight: 21, fontWeight: '800' }, saleDescription: { fontSize: 12, lineHeight: 18 }, details: { padding: 15, borderTopWidth: StyleSheet.hairlineWidth, gap: 10 }, detailText: { fontSize: 16, lineHeight: 23 },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth }, itemCopy: { flex: 1, gap: 4 }, itemName: { fontSize: 17, lineHeight: 23, fontWeight: '700' }, itemTotal: { fontSize: 16, fontWeight: '800' }, totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }, totalLabel: { fontSize: 16, fontWeight: '800' }, totalValue: { fontSize: 21, fontWeight: '900' }, historyActions: { gap: 8, marginTop: 8 }, voidStatus: { fontSize: 14, fontWeight: '900' },
-  dialogBackdrop: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }, authorizationCard: { gap: 13, padding: 20, borderRadius: 18, borderWidth: 1 }, authorizationTitle: { fontSize: 20, fontWeight: '900' }, authorizationDescription: { fontSize: 13, lineHeight: 19 }, authorizationInput: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 13, fontSize: 15 }, scanBadgeButton: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, scanBadgeText: { fontSize: 14, fontWeight: '800' }, cameraScreen: { flex: 1, backgroundColor: '#000' }, cameraOverlay: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'space-around', padding: 28 }, cameraTitle: { color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center', backgroundColor: '#0009', padding: 12, borderRadius: 12 }, scanFrame: { width: '88%', height: 180, borderWidth: 3, borderColor: '#FACC15', borderRadius: 20 },
+  dialogBackdrop: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: '#0009' }, authorizationCard: { gap: 13, padding: 20, borderRadius: 18, borderWidth: 1 }, authorizationTitle: { fontSize: 20, fontWeight: '900' }, authorizationDescription: { fontSize: 13, lineHeight: 19 }, authorizationInput: { minHeight: 48, borderWidth: 1, borderRadius: 10, paddingHorizontal: 13, fontSize: 15 }, scanBadgeButton: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, scanBadgeText: { fontSize: 14, fontWeight: '800' }, cameraScreen: { flex: 1, backgroundColor: '#000' }, cameraOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'space-around', padding: 28 }, cameraTitle: { color: '#fff', fontWeight: '800', fontSize: 18, textAlign: 'center', backgroundColor: '#0009', padding: 12, borderRadius: 12 }, scanFrame: { width: '88%', height: 180, borderWidth: 3, borderColor: '#FACC15', borderRadius: 20 },
 });

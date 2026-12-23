@@ -63,7 +63,7 @@ export default function FormularioOrganizacao({ navigation, route }: Props) {
 
   const input = (name: Exclude<keyof FormData, 'managerId'>, label: string, placeholder: string, tipo: 'string' | 'number' | 'password' = 'string') => <Controller
     key={name} control={control} name={name}
-    render={({ field: { value, onChange }, fieldState: { error } }) => <View style={styles.field}><EditableTextCard label={label} placeholder={placeholder} value={value} onChangeText={onChange} tipo={tipo} /><InputError message={error?.message} /></View>}
+    render={({ field: { value, onChange }, fieldState: { error } }) => <View><EditableTextCard label={label} placeholder={placeholder} value={value} onChangeText={onChange} tipo={tipo} /><InputError message={error?.message} /></View>}
   />;
 
   if (loading) return <View style={[styles.loading, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.primary} /><Text style={{ color: colors.text, marginTop: 12 }}>Carregando organização...</Text></View>;
@@ -93,7 +93,7 @@ export default function FormularioOrganizacao({ navigation, route }: Props) {
             {input('managerPassword', 'Senha inicial *', 'Mínimo de 8 caracteres', 'password')}
           </>}
         </View>
-        <View style={styles.saveArea}><Button title={saving ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Criar organização e gestor'} onPress={handleSubmit(submit)} disabled={saving || !isDirty && isEdit} /></View>
+        <View style={styles.saveArea}><Button title={saving ? 'Salvando...' : isEdit ? 'Salvar alterações' : 'Criar organização e gestor'} onPress={() => void handleSubmit(submit)()} disabled={saving || !isDirty && isEdit} /></View>
       </KeyboardAwareScrollView>
     </View>
   </FormAccessProvider>;

@@ -188,7 +188,6 @@ const Cliente = ({
         onRequestClose={fecharAvatar}
       >
         <StatusBar
-          backgroundColor="rgba(0,0,0,0.92)"
           barStyle="light-content"
         />
 

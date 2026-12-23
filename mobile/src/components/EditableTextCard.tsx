@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -43,7 +43,7 @@ const EditableTextCard = ({
   const formCanEdit = useFormCanEdit();
   const fieldEditable = editable && formCanEdit;
 
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const isPassword = tipo === 'password';
 

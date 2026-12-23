@@ -19,12 +19,14 @@ export const secureStore = {
         });
       }
     } catch {
+      return;
     }
   },
   async remove(key: string): Promise<void> {
     try {
       await SecureStore.deleteItemAsync(key);
     } catch {
+      return;
     }
   },
 };
